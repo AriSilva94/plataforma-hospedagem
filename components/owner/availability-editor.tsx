@@ -5,16 +5,28 @@ import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { FormStatus } from "@/components/owner/form-actions";
 import { cardClassName, primaryButtonClassName, secondaryButtonClassName } from "@/components/owner/styles";
 import { sendApiRequest, toErrorMessage } from "@/lib/api";
-import { parseIsoDate, roomAvailabilitySchema, toIsoDate, weekdayNames, weekdayShortLabels, type RoomAvailability } from "@/lib/availability";
+import {
+  isOwnerEditableDay,
+  occupiedNightKind,
+  occupiedNightKinds,
+  parseIsoDate,
+  roomAvailabilitySchema,
+  toIsoDate,
+  weekdayNames,
+  weekdayShortLabels,
+  type OccupiedNightKind,
+  type RoomAvailability,
+} from "@/lib/availability";
 
 const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
 const weekdayInitials = ["D", "S", "T", "Q", "Q", "S", "S"];
+const occupiedLabels: Record<OccupiedNightKind, string> = { [occupiedNightKinds.HELD]: "em reserva", [occupiedNightKinds.RESERVED]: "reservado" };
 
 const navigationButtonClassName =
   "flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-secondary) outline-hidden transition-colors hover:bg-(--primary-soft) hover:text-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 const dayClassName =
-  "relative flex size-10 touch-none items-center justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden select-none enabled:hover:ring-1 enabled:hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:opacity-50 enabled:aria-pressed:text-(--error) enabled:aria-pressed:line-through md:size-9";
+  "relative flex size-10 touch-none items-center justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden select-none enabled:hover:ring-1 enabled:hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:opacity-50 enabled:aria-pressed:text-(--error) enabled:aria-pressed:line-through data-[occupied=held]:bg-(--warning-soft) data-[occupied=held]:text-(--warning) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--primary-soft) data-[occupied=reserved]:text-(--primary-text) data-[occupied=reserved]:disabled:opacity-100 md:size-9";
 const cellClassName =
   "relative flex h-11 justify-center [--r:1.25rem] md:h-10 md:[--r:1.125rem] before:pointer-events-none before:absolute before:inset-y-0.5 before:bg-(--error)/15";
 const bandClassNames = {
@@ -101,9 +113,10 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
   }
 
   const isInWindow = (day: Date) => day >= today && day <= windowEnd;
+  const isEditable = (day: Date) => isOwnerEditableDay(day, initial);
 
   function startDrag(day: Date) {
-    if (!isInWindow(day)) return;
+    if (!isEditable(day)) return;
     clearFeedback();
     if (draft.weekdays.has(day.getDay())) {
       showWeeklyHint(day);
@@ -120,11 +133,11 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
 
   function extendDrag(day: Date) {
     const current = drag.current;
-    if (!current || !isInWindow(day)) return;
+    if (!current || !isEditable(day)) return;
     const dates = new Set(current.base);
     for (const iso of datesBetween(current.anchor, toIsoDate(day))) {
       const date = parseIsoDate(iso);
-      if (!isInWindow(date) || draft.weekdays.has(date.getDay())) continue;
+      if (!isEditable(date) || draft.weekdays.has(date.getDay())) continue;
       if (current.blocked) dates.add(iso);
       else dates.delete(iso);
     }
@@ -132,6 +145,7 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
   }
 
   function toggleWithKeyboard(day: Date) {
+    if (!isEditable(day)) return;
     if (draft.weekdays.has(day.getDay())) {
       showWeeklyHint(day);
       return;
@@ -178,7 +192,7 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
     setDraft({ dates: new Set(saved.dates), weekdays: new Set(saved.weekdays) });
   }
 
-  const isShown = (day: Date) => isInWindow(day) && isBlocked(day);
+  const isShown = (day: Date) => isEditable(day) && isBlocked(day);
 
   function bandOf(index: number): keyof typeof bandClassNames {
     const day = days[index];
@@ -194,7 +208,7 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
     <div className="py-6">
       <p className="mb-5 max-w-prose text-sm leading-relaxed text-(--text-secondary)">
         Todo dia começa livre. Toque nos dias em que o quarto não recebe hóspedes ou arraste para marcar um período. Dá para configurar até{" "}
-        {longDateFormatter.format(windowEnd)}.
+        {longDateFormatter.format(windowEnd)}. Noites com reserva ou em reserva não podem ser alteradas aqui.
       </p>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-6">
@@ -211,6 +225,14 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--error) bg-(--error)/15" />
                 Bloqueado
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--warning) bg-(--warning-soft)" />
+                Em reserva
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--primary) bg-(--primary-soft)" />
+                Reservado
               </span>
             </div>
           </div>
@@ -250,13 +272,15 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
             ))}
             {days.map((day, index) => {
               const blocked = isBlocked(day);
+              const occupied = isInWindow(day) ? occupiedNightKind(day, initial) : undefined;
               return (
                 <div key={day.getTime()} className={`${cellClassName} ${bandClassNames[bandOf(index)]}`}>
                   <button
                     type="button"
-                    disabled={!isInWindow(day)}
-                    aria-pressed={blocked}
-                    aria-label={`${longDateFormatter.format(day)}, ${blocked ? "bloqueado" : "livre"}`}
+                    disabled={!isEditable(day)}
+                    data-occupied={occupied}
+                    aria-pressed={occupied ? undefined : blocked}
+                    aria-label={`${longDateFormatter.format(day)}, ${occupied ? occupiedLabels[occupied] : blocked ? "bloqueado" : "livre"}`}
                     className={dayClassName}
                     onPointerDown={(event) => {
                       if (event.button !== 0) return;

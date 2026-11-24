@@ -1,7 +1,9 @@
+import Link from "next/link";
 import { z } from "@/lib/zod";
 import { OwnerDataNotice } from "@/components/owner/owner-notice";
 import { OwnerPage } from "@/components/owner/owner-page";
 import { OwnerPropertiesGrid } from "@/components/owner/owner-properties-grid";
+import { secondaryButtonClassName } from "@/components/owner/styles";
 import { getApiData } from "@/lib/server-api";
 import { propertySummarySchema } from "@/lib/properties";
 
@@ -15,6 +17,11 @@ export default async function MyPropertiesPage() {
   return (
     <OwnerPage
       title="Meus imóveis"
+      actions={
+        <Link href="/meus-imoveis/reservas" className={secondaryButtonClassName}>
+          Reservas recebidas
+        </Link>
+      }
       description="Cadastre o imóvel como anúncio principal e adicione os quartos e suítes reserváveis dentro dele."
     >
       <OwnerPropertiesGrid properties={result.data} />

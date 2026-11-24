@@ -322,6 +322,12 @@ export const propertyDetailSchema = z.object({
   rooms: z.array(roomSummarySchema),
 });
 
+export const archivedRoomMessage = "Este quarto tem histórico de reservas e foi arquivado em vez de excluído.";
+
+export function isArchivedRoomResponse(body: unknown): boolean {
+  return z.object({ archived: z.literal(true) }).safeParse(body).success;
+}
+
 export const roomDetailSchema = z.object({
   id: z.string(),
   title: z.string(),

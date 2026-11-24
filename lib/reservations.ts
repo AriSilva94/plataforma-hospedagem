@@ -50,6 +50,26 @@ export type Reservation = z.infer<typeof reservationSchema>;
 
 export const reservationListSchema = z.object({ items: z.array(reservationSchema) });
 
+export const ownerReservationSchema = reservationSchema.omit({ pix: true }).extend({ guest: z.object({ name: z.string() }) });
+
+export type OwnerReservation = z.infer<typeof ownerReservationSchema>;
+
+export const ownerReservationListSchema = z.object({ items: z.array(ownerReservationSchema) });
+
+export const ownerCancelReasonLimits = { min: 3, max: 500 } as const;
+
+export function ownerCancelReasonError(reason: string): string | undefined {
+  const length = reason.trim().length;
+  if (length < ownerCancelReasonLimits.min) return `Informe o motivo com pelo menos ${ownerCancelReasonLimits.min} caracteres.`;
+  if (length > ownerCancelReasonLimits.max) return `O motivo pode ter no máximo ${ownerCancelReasonLimits.max} caracteres.`;
+  return undefined;
+}
+
+export async function cancelOwnerReservation(id: string, reason: string): Promise<Reservation> {
+  const body = await sendApiRequest(`/owner/reservations/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+  return reservationSchema.parse(body);
+}
+
 export type CreateReservationInput = { roomId: string; checkIn: string; checkOut: string; guests: number };
 
 export async function createReservation(input: CreateReservationInput): Promise<Reservation> {

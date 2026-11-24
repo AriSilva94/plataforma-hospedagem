@@ -15,6 +15,7 @@ import {
   LuChevronDown,
   LuGift,
   LuHouse,
+  LuInbox,
   LuLogIn,
   LuLogOut,
   LuPlus,
@@ -85,7 +86,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             {user ? (
               <>
                 <NotificationsPlaceholder />
-                <DesktopAccountMenu onLogout={() => void endSession()} />
+                <DesktopAccountMenu isOwner={user.roles.includes("OWNER")} onLogout={() => void endSession()} />
                 {logoutError ? (
                   <p
                     role="alert"
@@ -135,6 +136,12 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             <LuCalendarCheck aria-hidden="true" size={16} />
             Minhas reservas
           </Link>
+          {user?.roles.includes("OWNER") ? (
+            <Link role="menuitem" href="/meus-imoveis/reservas" className={profileMenuLinkClassName}>
+              <LuInbox aria-hidden="true" size={16} />
+              Reservas recebidas
+            </Link>
+          ) : null}
           <button
             role="menuitem"
             type="button"
@@ -150,7 +157,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
   );
 }
 
-function DesktopAccountMenu({ onLogout }: { onLogout: () => void }) {
+function DesktopAccountMenu({ isOwner, onLogout }: { isOwner: boolean; onLogout: () => void }) {
   const { anchorRef, isOpen, open, close, rootProps, panelProps } = useFieldPopover<HTMLButtonElement>();
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -206,6 +213,12 @@ function DesktopAccountMenu({ onLogout }: { onLogout: () => void }) {
           <LuCalendarCheck aria-hidden="true" size={16} />
           Minhas reservas
         </Link>
+        {isOwner ? (
+          <Link role="menuitem" href="/meus-imoveis/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
+            <LuInbox aria-hidden="true" size={16} />
+            Reservas recebidas
+          </Link>
+        ) : null}
         <button
           role="menuitem"
           type="button"

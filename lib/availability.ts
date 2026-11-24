@@ -48,6 +48,10 @@ export function isOccupiedNight(day: Date, availability: RoomAvailability) {
   return occupiedNightKind(day, availability) !== undefined;
 }
 
+export function isOwnerEditableDay(day: Date, availability: RoomAvailability) {
+  return !isOutsideWindow(day, availability) && !isOccupiedNight(day, availability);
+}
+
 export function isCheckInAllowed(day: Date, availability: RoomAvailability) {
   return !isOutsideWindow(day, availability) && !isBlockedDay(day, availability) && !isOccupiedNight(day, availability);
 }
