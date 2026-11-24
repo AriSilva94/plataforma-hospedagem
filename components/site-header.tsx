@@ -11,6 +11,7 @@ import { useFieldPopover } from "@/components/use-field-popover";
 import { logout } from "@/lib/api";
 import {
   LuBell,
+  LuCalendarCheck,
   LuChevronDown,
   LuGift,
   LuHouse,
@@ -130,6 +131,10 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             <LuUserRound aria-hidden="true" size={16} />
             Meu perfil
           </Link>
+          <Link role="menuitem" href="/reservas" className={profileMenuLinkClassName}>
+            <LuCalendarCheck aria-hidden="true" size={16} />
+            Minhas reservas
+          </Link>
           <button
             role="menuitem"
             type="button"
@@ -196,6 +201,10 @@ function DesktopAccountMenu({ onLogout }: { onLogout: () => void }) {
         <Link role="menuitem" href="/perfil" onClick={() => close()} className={profileMenuLinkClassName}>
           <LuUserRound aria-hidden="true" size={16} />
           Meu perfil
+        </Link>
+        <Link role="menuitem" href="/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
+          <LuCalendarCheck aria-hidden="true" size={16} />
+          Minhas reservas
         </Link>
         <button
           role="menuitem"

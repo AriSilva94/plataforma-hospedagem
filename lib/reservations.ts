@@ -56,3 +56,20 @@ export async function createReservation(input: CreateReservationInput): Promise<
   const body = await sendApiRequest("/reservations", { method: "POST", body: JSON.stringify(input) });
   return reservationSchema.parse(body);
 }
+
+export const reservationStatusTones = {
+  AWAITING_PAYMENT: "warning",
+  CONFIRMED: "success",
+  CHECKED_IN: "success",
+  CHECKED_OUT: "neutral",
+  EXPIRED: "neutral",
+  CANCELLED: "danger",
+} as const satisfies Record<ReservationStatus, "success" | "warning" | "danger" | "neutral">;
+
+export function formatReservationDate(isoDate: string): string {
+  return isoDate.split("-").reverse().join("/");
+}
+
+export function formatReservationPlace({ city, state }: Pick<Reservation["room"], "city" | "state">): string {
+  return [city, state].filter(Boolean).join(" · ");
+}
