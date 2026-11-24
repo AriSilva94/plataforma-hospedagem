@@ -11,6 +11,8 @@ export type FeaturingStatus = (typeof featuringStatuses)[number];
 export type UserRole = (typeof userRoles)[number];
 export type UserStatus = (typeof userStatuses)[number];
 
+export const userRole = { GUEST: "GUEST", OWNER: "OWNER", AFFILIATE: "AFFILIATE", ADMIN: "ADMIN" } as const satisfies Record<UserRole, UserRole>;
+
 export const featuringStatusLabels: Record<FeaturingStatus, string> = {
   NONE: "Sem destaque",
   SCHEDULED: "Agendado",

@@ -92,6 +92,15 @@ export function ReservationPayment({ reservationId }: { reservationId: string })
     };
   }, [reservationId, status]);
 
+  async function refreshReservation() {
+    try {
+      const next = await fetchReservation(reservationId);
+      if (next) setReservation(next);
+    } catch {
+      return;
+    }
+  }
+
   async function cancelReservation() {
     setCancelling(true);
     setCancelError(undefined);
@@ -100,6 +109,7 @@ export function ReservationPayment({ reservationId }: { reservationId: string })
       setReservation(reservationSchema.parse(body));
     } catch (error) {
       setCancelError(toErrorMessage(error));
+      if (error instanceof ApiRequestError && error.status === 409) void refreshReservation();
     } finally {
       setCancelling(false);
       setConfirmingCancel(false);
@@ -194,6 +204,20 @@ function ReservationStatusPanel({ reservation, pollFailed }: { reservation: Rese
             </p>
           ) : null}
           {reservation.cancelReason ? <p className="mt-1 text-sm text-(--text-secondary)">Motivo: {reservation.cancelReason}</p> : null}
+        </section>
+      );
+    case reservationStatus.CHECKED_IN:
+      return (
+        <section className={cardClassName}>
+          <h1 className="text-2xl font-extrabold text-(--text-primary)">Você está hospedado</h1>
+          <p className="mt-2 text-sm text-(--text-secondary)">Aproveite a estadia.</p>
+        </section>
+      );
+    case reservationStatus.CHECKED_OUT:
+      return (
+        <section className={cardClassName}>
+          <h1 className="text-2xl font-extrabold text-(--text-primary)">Estadia concluída</h1>
+          <p className="mt-2 text-sm text-(--text-secondary)">Obrigado por se hospedar conosco.</p>
         </section>
       );
     default:

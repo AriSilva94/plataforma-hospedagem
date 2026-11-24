@@ -148,6 +148,37 @@ test.describe("pagamento da reserva", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Esta reserva não pode mais ser cancelada." })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Pague com PIX" })).toBeVisible();
   });
+
+  test("erro 409 ao cancelar reserva confirmada recarrega a reserva", async ({ page }) => {
+    current = fakeReservation({ status: "CONFIRMED", pix: null });
+    cancelResponse = { status: 409, json: { message: "Esta reserva não pode mais ser cancelada." } };
+    await page.goto(`/reservas/${reservationId}`);
+    await expect(page.getByRole("heading", { name: "Reserva confirmada" })).toBeVisible();
+    current = fakeReservation({ status: "CANCELLED", pix: null, cancelledBy: "OWNER" });
+
+    await page.getByRole("button", { name: "Cancelar reserva" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Cancelar reserva" }).click();
+
+    await expect(page.getByRole("alert").filter({ hasText: "Esta reserva não pode mais ser cancelada." })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Reserva cancelada" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Cancelar reserva" })).toHaveCount(0);
+  });
+
+  test("reserva com check-in feito mostra que o hóspede está hospedado", async ({ page }) => {
+    current = fakeReservation({ status: "CHECKED_IN", pix: null });
+    await page.goto(`/reservas/${reservationId}`);
+
+    await expect(page.getByRole("heading", { name: "Você está hospedado" })).toBeVisible();
+    await expect(page.getByText("Pagamento confirmado. Sua estadia está garantida.")).toHaveCount(0);
+  });
+
+  test("reserva com check-out feito mostra a estadia concluída", async ({ page }) => {
+    current = fakeReservation({ status: "CHECKED_OUT", pix: null });
+    await page.goto(`/reservas/${reservationId}`);
+
+    await expect(page.getByRole("heading", { name: "Estadia concluída" })).toBeVisible();
+    await expect(page.getByText("Pagamento confirmado. Sua estadia está garantida.")).toHaveCount(0);
+  });
 });
 
 test.describe("minhas reservas", () => {

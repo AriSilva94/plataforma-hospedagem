@@ -9,6 +9,7 @@ import { InstallAppBanner } from "@/components/install-app-banner";
 import { NotificationsBell } from "@/components/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useFieldPopover } from "@/components/use-field-popover";
+import { userRole } from "@/lib/admin";
 import { logout } from "@/lib/api";
 import {
   LuCalendarCheck,
@@ -78,7 +79,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             {user ? (
               <>
                 <NotificationsBell />
-                <DesktopAccountMenu isOwner={user.roles.includes("OWNER")} onLogout={() => void endSession()} />
+                <DesktopAccountMenu isOwner={user.roles.includes(userRole.OWNER)} onLogout={() => void endSession()} />
                 {logoutError ? (
                   <p
                     role="alert"
@@ -128,7 +129,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             <LuCalendarCheck aria-hidden="true" size={16} />
             Minhas reservas
           </Link>
-          {user?.roles.includes("OWNER") ? (
+          {user?.roles.includes(userRole.OWNER) ? (
             <Link role="menuitem" href="/meus-imoveis/reservas" className={profileMenuLinkClassName}>
               <LuInbox aria-hidden="true" size={16} />
               Reservas recebidas
