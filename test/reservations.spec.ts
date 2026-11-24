@@ -1,5 +1,5 @@
-import { expect, test } from "@playwright/test";
-import { isCheckOutAllowed, isOccupiedNight, occupiedNightKind, parseIsoDate, toIsoDate, type RoomAvailability } from "@/lib/availability";
+import { expect, test, type Page } from "@playwright/test";
+import { isCheckInAllowed, isCheckOutAllowed, isOccupiedNight, occupiedNightKind, occupiedNightKinds, parseIsoDate, toIsoDate, type RoomAvailability } from "@/lib/availability";
 import { dayButton, findSeedRoom, getPublicAvailability } from "./support/availability-api";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3030";
@@ -34,11 +34,25 @@ const day = (iso: string) => parseIsoDate(iso);
 
 test.describe("regras puras do calendário", () => {
   test("noite ocupada identifica reservada e em reserva", () => {
-    expect(occupiedNightKind(day("2030-01-10"), availability)).toBe("held");
-    expect(occupiedNightKind(day("2030-01-15"), availability)).toBe("reserved");
+    expect(occupiedNightKind(day("2030-01-10"), availability)).toBe(occupiedNightKinds.HELD);
+    expect(occupiedNightKind(day("2030-01-15"), availability)).toBe(occupiedNightKinds.RESERVED);
     expect(occupiedNightKind(day("2030-01-12"), availability)).toBeUndefined();
     expect(isOccupiedNight(day("2030-01-11"), availability)).toBe(true);
     expect(isOccupiedNight(day("2030-01-12"), availability)).toBe(false);
+  });
+
+  test("check-in rejeita noite ocupada, bloqueio, passado e fora da janela", () => {
+    expect(isCheckInAllowed(day("2030-01-10"), availability)).toBe(false);
+    expect(isCheckInAllowed(day("2030-01-15"), availability)).toBe(false);
+    expect(isCheckInAllowed(day("2030-01-20"), availability)).toBe(false);
+    expect(isCheckInAllowed(day("2029-12-31"), availability)).toBe(false);
+    expect(isCheckInAllowed(day("2031-01-01"), availability)).toBe(false);
+    expect(isCheckInAllowed(day("2030-01-02"), { ...availability, blockedWeekdays: [day("2030-01-02").getDay()] })).toBe(false);
+  });
+
+  test("check-in aceita o dia seguinte à última noite de outra reserva", () => {
+    expect(isCheckInAllowed(day("2030-01-12"), availability)).toBe(true);
+    expect(isCheckInAllowed(day("2030-01-16"), availability)).toBe(true);
   });
 
   test("checkout pode cair no primeiro dia de uma faixa ocupada", () => {
@@ -82,7 +96,7 @@ test.describe("reserva pelo calendário", () => {
     return date;
   }
 
-  async function chooseStay(page: import("@playwright/test").Page) {
+  async function chooseStay(page: Page) {
     await page.goto(`/imoveis/${room.propertyId}/quartos/${room.roomId}`);
     await page.getByRole("button", { name: /Check-in/ }).click();
     await dayButton(page, offsetDay(1)).click();

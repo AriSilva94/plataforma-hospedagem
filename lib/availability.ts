@@ -33,17 +33,23 @@ export function isOutsideWindow(day: Date, availability: RoomAvailability) {
   return day < parseIsoDate(availability.today) || day > parseIsoDate(availability.windowEnd);
 }
 
-export type OccupiedNightKind = "held" | "reserved";
+export const occupiedNightKinds = { HELD: "held", RESERVED: "reserved" } as const;
+
+export type OccupiedNightKind = (typeof occupiedNightKinds)[keyof typeof occupiedNightKinds];
 
 export function occupiedNightKind(day: Date, availability: RoomAvailability): OccupiedNightKind | undefined {
   const iso = toIsoDate(day);
-  if (availability.reservedDates.includes(iso)) return "reserved";
-  if (availability.heldDates.includes(iso)) return "held";
+  if (availability.reservedDates.includes(iso)) return occupiedNightKinds.RESERVED;
+  if (availability.heldDates.includes(iso)) return occupiedNightKinds.HELD;
   return undefined;
 }
 
 export function isOccupiedNight(day: Date, availability: RoomAvailability) {
   return occupiedNightKind(day, availability) !== undefined;
+}
+
+export function isCheckInAllowed(day: Date, availability: RoomAvailability) {
+  return !isOutsideWindow(day, availability) && !isBlockedDay(day, availability) && !isOccupiedNight(day, availability);
 }
 
 export function isCheckOutAllowed(checkIn: Date, day: Date, availability: RoomAvailability) {

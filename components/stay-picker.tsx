@@ -7,10 +7,11 @@ import { useFieldPopover } from "@/components/use-field-popover";
 import { ApiRequestError, toErrorMessage } from "@/lib/api";
 import {
   isBlockedDay,
+  isCheckInAllowed,
   isCheckOutAllowed,
-  isOccupiedNight,
   isOutsideWindow,
   occupiedNightKind,
+  occupiedNightKinds,
   parseIsoDate,
   toIsoDate,
   type OccupiedNightKind,
@@ -25,7 +26,7 @@ const weekdays = ["D", "S", "T", "Q", "Q", "S", "S"];
 const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
 const shortDateFormatter = new Intl.DateTimeFormat("pt-BR");
-const occupiedLabels: Record<OccupiedNightKind, string> = { held: "em reserva", reserved: "reservado" };
+const occupiedLabels: Record<OccupiedNightKind, string> = { [occupiedNightKinds.HELD]: "em reserva", [occupiedNightKinds.RESERVED]: "reservado" };
 
 const navigationButtonClassName =
   "flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-secondary) outline-hidden transition-colors hover:bg-(--primary-soft) hover:text-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
@@ -111,7 +112,7 @@ export function MonthGrid({
                 onClick={() => onSelect(day)}
                 onPointerEnter={() => onHover(day)}
                 onFocus={() => onHover(day)}
-                className="flex size-10 items-center md:size-9 justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden transition-colors hover:ring-1 hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:line-through disabled:opacity-50 disabled:hover:ring-0 data-[blocked=true]:bg-(--error)/15 data-[blocked=true]:text-(--error) data-[blocked=true]:disabled:opacity-100 data-[occupied=held]:bg-(--warning-soft) data-[occupied=held]:text-(--warning) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--text-secondary)/20 data-[occupied=reserved]:text-(--text-secondary) data-[occupied=reserved]:disabled:opacity-100 data-[selected=true]:bg-(--primary) data-[selected=true]:text-(--on-primary)"
+                className="flex size-10 items-center md:size-9 justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden transition-colors hover:ring-1 hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:line-through disabled:opacity-50 disabled:hover:ring-0 data-[blocked=true]:bg-(--error)/15 data-[blocked=true]:text-(--error) data-[blocked=true]:disabled:opacity-100 data-[occupied=held]:bg-(--warning-soft) data-[occupied=held]:text-(--warning) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--primary-soft) data-[occupied=reserved]:text-(--primary-text) data-[occupied=reserved]:disabled:opacity-100 data-[selected=true]:bg-(--primary) data-[selected=true]:text-(--on-primary)"
               >
                 {day.getDate()}
               </button>
@@ -154,9 +155,8 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
   function isDayDisabled(day: Date) {
     if (day < today) return true;
     if (!availability) return false;
-    if (isOutsideWindow(day, availability)) return true;
     if (checkIn && !checkOut && day > checkIn) return !isCheckOutAllowed(checkIn, day, availability);
-    return isBlockedDay(day, availability) || isOccupiedNight(day, availability);
+    return !isCheckInAllowed(day, availability);
   }
 
   function occupiedKind(day: Date) {
@@ -175,6 +175,7 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
   }
 
   function selectDay(day: Date) {
+    setReserveError(undefined);
     if (!checkIn || checkOut || day <= checkIn) {
       setCheckIn(day);
       setCheckOut(undefined);
@@ -200,7 +201,13 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
     }
   }
 
+  function changeGuests(value: number) {
+    setReserveError(undefined);
+    setGuests(value);
+  }
+
   function clearDates() {
+    setReserveError(undefined);
     setCheckIn(undefined);
     setCheckOut(undefined);
   }
@@ -267,7 +274,7 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
                   Em reserva
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3.5 rounded-full border-2 border-(--text-secondary) bg-(--text-secondary)/20" />
+                  <span className="size-3.5 rounded-full border-2 border-(--primary) bg-(--primary-soft)" />
                   Reservado
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -342,10 +349,10 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Remover hóspede" disabled={disabled || guests <= 1} onClick={() => setGuests(guests - 1)} className={stepperButtonClassName}>
+          <button type="button" aria-label="Remover hóspede" disabled={disabled || guests <= 1} onClick={() => changeGuests(guests - 1)} className={stepperButtonClassName}>
             <LuMinus aria-hidden="true" size={16} />
           </button>
-          <button type="button" aria-label="Adicionar hóspede" disabled={disabled || guests >= capacity} onClick={() => setGuests(guests + 1)} className={stepperButtonClassName}>
+          <button type="button" aria-label="Adicionar hóspede" disabled={disabled || guests >= capacity} onClick={() => changeGuests(guests + 1)} className={stepperButtonClassName}>
             <LuPlus aria-hidden="true" size={16} />
           </button>
         </div>
