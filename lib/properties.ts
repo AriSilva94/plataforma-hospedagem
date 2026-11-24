@@ -418,7 +418,7 @@ export const publicPropertyDetailSchema = z.object({
       additionalInfo: z.string().nullable(),
       ...houseServicesShape,
       verified: z.boolean(),
-      availabilityStatus: z.enum(["AVAILABLE", "BLOCKED"]),
+      availabilityStatus: z.enum(["AVAILABLE", "BLOCKED", "IN_RESERVATION", "RESERVED"]),
       media: z.array(mediaSchema),
     }),
   ),

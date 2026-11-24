@@ -31,7 +31,7 @@ import { ScrollRow } from "@/components/scroll-row";
 import { SiteHeader } from "@/components/site-header";
 import { StayPicker } from "@/components/stay-picker";
 import { iconOf, roomAmenityIcons, sharedAreaTypeIcons } from "@/lib/amenity-icons";
-import { isBlockedDay, isOutsideWindow, parseIsoDate, roomAvailabilitySchema, type RoomAvailability } from "@/lib/availability";
+import { isBlockedDay, isOccupiedNight, isOutsideWindow, parseIsoDate, roomAvailabilitySchema, type RoomAvailability } from "@/lib/availability";
 import { getCurrentUser } from "@/lib/current-user";
 import { initialsOf } from "@/lib/initials";
 import {
@@ -69,14 +69,14 @@ function upcomingDays(availability: RoomAvailability) {
     .map((day, index) => ({
       day,
       label: index === 0 ? "Hoje" : index === 1 ? "Amanhã" : weekdayFormatter.format(day).replace(".", ""),
-      blocked: isBlockedDay(day, availability),
+      blocked: isBlockedDay(day, availability) || isOccupiedNight(day, availability),
     }));
 }
 
 function firstFreeDay(availability: RoomAvailability) {
   const windowEnd = parseIsoDate(availability.windowEnd);
   for (let day = parseIsoDate(availability.today); day <= windowEnd; day = addDays(day, 1)) {
-    if (!isBlockedDay(day, availability)) return day;
+    if (!isBlockedDay(day, availability) && !isOccupiedNight(day, availability)) return day;
   }
   return undefined;
 }
@@ -385,7 +385,7 @@ export default async function PublicRoomPage({ params, searchParams }: PageProps
                 </div>
 
                 <div className="mt-4">
-                  <StayPicker disabled={preview} capacity={room.capacity} availability={availability} />
+                  <StayPicker disabled={preview} capacity={room.capacity} availability={availability} roomId={room.id} priceCents={room.priceCents} loginReturnPath={`/imoveis/${property.id}/quartos/${room.id}`} />
                 </div>
 
                 <a

@@ -8,6 +8,8 @@ type Room = PublicPropertyDetail["rooms"][number];
 
 const roomStatuses: Record<Room["availabilityStatus"], { label: string; dotClassName: string; badgeClassName: string }> = {
   AVAILABLE: { label: "Disponível", dotClassName: "bg-(--success)", badgeClassName: "border-(--success)/38 bg-(--success-soft) text-(--success)" },
+  IN_RESERVATION: { label: "Em reserva", dotClassName: "bg-(--warning)", badgeClassName: "border-(--warning)/38 bg-(--warning-soft) text-(--warning)" },
+  RESERVED: { label: "Reservado", dotClassName: "bg-(--error)", badgeClassName: "border-(--error)/38 bg-(--error-soft) text-(--error)" },
   BLOCKED: { label: "Indisponível", dotClassName: "bg-(--text-secondary)", badgeClassName: "border-(--border-strong)/50 bg-(--surface-raised) text-(--text-secondary)" },
 };
 
