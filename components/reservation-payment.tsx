@@ -9,8 +9,10 @@ import { cardClassName, dangerButtonClassName, fieldClassName, primaryButtonClas
 import { ApiRequestError, apiFetch, getErrorMessage, sendApiRequest, toErrorMessage } from "@/lib/api";
 import { formatCents } from "@/lib/properties";
 import {
+  cancelledByLabel,
   formatReservationDate,
   formatReservationPlace,
+  reservationActor,
   reservationSchema,
   reservationStatus,
   reservationStatusLabels,
@@ -20,12 +22,6 @@ import {
 
 const pollIntervalMs = 5000;
 const maxSilentPollFailures = 3;
-
-const cancelledByLabels: Record<string, string> = {
-  GUEST: "por você",
-  OWNER: "pelo anfitrião",
-  SYSTEM: "pelo sistema",
-};
 
 const cancelDescriptions: Partial<Record<Reservation["status"], string>> = {
   AWAITING_PAYMENT: "O código PIX deixará de valer e as datas voltarão a ficar disponíveis para outros hóspedes.",
@@ -194,7 +190,7 @@ function ReservationStatusPanel({ reservation, pollFailed }: { reservation: Rese
           <h1 className="text-2xl font-extrabold text-(--text-primary)">Reserva cancelada</h1>
           {reservation.cancelledBy ? (
             <p className="mt-2 text-sm text-(--text-secondary)">
-              Cancelada {cancelledByLabels[reservation.cancelledBy] ?? "pelo sistema"}.
+              Cancelada {cancelledByLabel(reservation.cancelledBy, reservationActor.GUEST)}.
             </p>
           ) : null}
           {reservation.cancelReason ? <p className="mt-1 text-sm text-(--text-secondary)">Motivo: {reservation.cancelReason}</p> : null}

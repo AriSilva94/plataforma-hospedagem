@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { CancelReservationDialog } from "@/components/owner/cancel-reservation-dialog";
 import { StatusBadge } from "@/components/owner/status-badge";
 import { secondaryButtonClassName } from "@/components/owner/styles";
-import { apiFetch } from "@/lib/api";
+import { ApiRequestError, apiFetch, getErrorMessage } from "@/lib/api";
 import { formatCents } from "@/lib/properties";
 import {
+  cancelledByLabel,
   formatReservationDate,
   formatReservationPlace,
   ownerReservationListSchema,
+  reservationActor,
   reservationStatus,
   reservationStatusLabels,
   reservationStatusTones,
@@ -18,7 +20,7 @@ import {
   type ReservationStatus,
 } from "@/lib/reservations";
 
-type LoadState = { phase: "loading" } | { phase: "error" } | { phase: "ready"; items: OwnerReservation[] };
+type LoadState = { phase: "loading" } | { phase: "error"; message: string } | { phase: "ready"; items: OwnerReservation[] };
 
 const filters: { label: string; status?: ReservationStatus }[] = [
   { label: "Todas" },
@@ -30,14 +32,16 @@ const filters: { label: string; status?: ReservationStatus }[] = [
   { label: "Expiradas", status: reservationStatus.EXPIRED },
 ];
 
-const cancelledByLabels: Record<string, string> = {
-  GUEST: "pelo hóspede",
-  OWNER: "por você",
-  SYSTEM: "pelo sistema",
-};
-
 const chipClassName =
   "inline-flex min-h-10 items-center rounded-full border border-(--border) bg-(--surface) px-3.5 text-sm font-semibold text-(--text-primary) transition-colors hover:border-(--text-secondary) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-ring) aria-pressed:border-(--primary) aria-pressed:bg-(--primary-soft)";
+
+const loadFailedMessage = "Não foi possível carregar as reservas. Tente novamente em alguns instantes.";
+
+async function fetchItems(): Promise<OwnerReservation[]> {
+  const response = await apiFetch("/owner/reservations");
+  if (!response.ok) throw new ApiRequestError(await getErrorMessage(response), response.status);
+  return ownerReservationListSchema.parse(await response.json()).items;
+}
 
 export function OwnerReservationList() {
   const [state, setState] = useState<LoadState>({ phase: "loading" });
@@ -49,12 +53,10 @@ export function OwnerReservationList() {
     let active = true;
     async function load() {
       try {
-        const response = await apiFetch("/owner/reservations");
-        if (!response.ok) throw new Error();
-        const { items } = ownerReservationListSchema.parse(await response.json());
+        const items = await fetchItems();
         if (active) setState({ phase: "ready", items });
-      } catch {
-        if (active) setState({ phase: "error" });
+      } catch (error) {
+        if (active) setState({ phase: "error", message: error instanceof ApiRequestError ? error.message : loadFailedMessage });
       }
     }
     void load();
@@ -66,6 +68,14 @@ export function OwnerReservationList() {
   function retry() {
     setState({ phase: "loading" });
     setAttempt((current) => current + 1);
+  }
+
+  async function refreshQuietly() {
+    try {
+      setState({ phase: "ready", items: await fetchItems() });
+    } catch {
+      return;
+    }
   }
 
   function applyCancellation(updated: Reservation) {
@@ -96,7 +106,7 @@ export function OwnerReservationList() {
     return (
       <section className="mt-6 rounded-2xl border border-dashed border-(--border) p-8 text-center">
         <h2 className="text-lg font-bold text-(--text-primary)">Não foi possível carregar as reservas.</h2>
-        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-(--text-secondary)">Tente novamente em alguns instantes.</p>
+        <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-(--text-secondary)">{state.message}</p>
         <button type="button" onClick={retry} className={`${secondaryButtonClassName} mt-6`}>
           Tentar novamente
         </button>
@@ -154,7 +164,7 @@ export function OwnerReservationList() {
               </p>
               {reservation.status === reservationStatus.CANCELLED ? (
                 <div className="text-sm text-(--text-secondary)">
-                  {reservation.cancelledBy ? <p>Cancelada {cancelledByLabels[reservation.cancelledBy] ?? "pelo sistema"}.</p> : null}
+                  {reservation.cancelledBy ? <p>Cancelada {cancelledByLabel(reservation.cancelledBy, reservationActor.OWNER)}.</p> : null}
                   {reservation.cancelReason ? <p>Motivo: {reservation.cancelReason}</p> : null}
                 </div>
               ) : null}
@@ -175,7 +185,7 @@ export function OwnerReservationList() {
           ))}
         </ul>
       )}
-      <CancelReservationDialog key={cancelling?.id} reservation={cancelling} onClose={() => setCancelling(undefined)} onCancelled={applyCancellation} />
+      <CancelReservationDialog key={cancelling?.id} reservation={cancelling} onClose={() => setCancelling(undefined)} onCancelled={applyCancellation} onFailed={() => void refreshQuietly()} />
     </div>
   );
 }

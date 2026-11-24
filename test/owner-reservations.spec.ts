@@ -1,8 +1,8 @@
-import { expect, test, type BrowserContext, type Page } from "@playwright/test";
+import { expect, request, test, type BrowserContext, type Page } from "@playwright/test";
 import { isOwnerEditableDay, parseIsoDate, type RoomAvailability } from "@/lib/availability";
 import { archivedRoomMessage, isArchivedRoomResponse } from "@/lib/properties";
 import { ownerCancelReasonError } from "@/lib/reservations";
-import { findSeedRoom, loginAsOwner } from "./support/availability-api";
+import { apiUrl, findSeedRoom, loginAsOwner } from "./support/availability-api";
 
 const room = { id: "room-1", title: "Suíte Azul", propertyId: "property-1", propertyTitle: "Casa Central", city: "Curitiba", state: "PR", coverUrl: null };
 
@@ -30,7 +30,11 @@ const reservationsFixture = () => [
   fakeOwnerReservation("res-cancelled", { status: "CANCELLED", guest: { name: "Ana Cancelada" }, cancelledBy: "GUEST", cancelReason: "Mudança de planos" }),
 ];
 
-let sessionCookies: Parameters<BrowserContext["addCookies"]>[0];
+type Cookies = Parameters<BrowserContext["addCookies"]>[0];
+
+let sessionCookies: Cookies;
+let guestCookies: Cookies;
+let listCalls: number;
 let seedRoom: Awaited<ReturnType<typeof findSeedRoom>>;
 let listResponse: { status: number; json: unknown };
 let cancelResponse: { status: number; json: unknown };
@@ -41,14 +45,23 @@ test.beforeAll(async () => {
   const owner = await loginAsOwner(seedRoom.ownerEmail);
   sessionCookies = (await owner.storageState()).cookies;
   await owner.dispose();
+  const guest = await request.newContext({ baseURL: apiUrl, extraHTTPHeaders: { "X-CSRF-Protection": "1" } });
+  const login = await guest.post("/auth/login", { data: { email: "hospede-1@seed.local", password: "Senha123!" } });
+  expect(login.ok(), `login ${login.status()}`).toBe(true);
+  guestCookies = (await guest.storageState()).cookies;
+  await guest.dispose();
 });
 
 test.beforeEach(async ({ context, page }) => {
   await context.addCookies(sessionCookies);
   listResponse = { status: 200, json: { items: reservationsFixture() } };
   cancelCalls = [];
+  listCalls = 0;
   cancelResponse = { status: 200, json: { ...fakeOwnerReservation("res-confirmed", { status: "CANCELLED", cancelledBy: "OWNER", cancelReason: "Manutenção" }), pix: null } };
-  await page.route("**/owner/reservations", (route) => route.fulfill({ status: listResponse.status, json: listResponse.json }));
+  await page.route("**/owner/reservations", (route) => {
+    listCalls += 1;
+    return route.fulfill({ status: listResponse.status, json: listResponse.json });
+  });
   await page.route("**/owner/reservations/*/cancel", (route) => {
     cancelCalls.push(route.request().postDataJSON());
     return route.fulfill({ status: cancelResponse.status, json: cancelResponse.json });
@@ -155,6 +168,56 @@ test.describe("reservas recebidas", () => {
     expect(cancelCalls).toHaveLength(1);
   });
 
+  test("bloqueia reenvio e fechamento enquanto o cancelamento está pendente", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let posts = 0;
+    await page.route("**/owner/reservations/*/cancel", async (route) => {
+      posts += 1;
+      await held;
+      await route.fulfill({ status: cancelResponse.status, json: cancelResponse.json });
+    });
+    const dialog = await openCancelDialog(page);
+    await dialog.getByLabel("Motivo do cancelamento").fill("Manutenção");
+    await dialog.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
+
+    const pending = dialog.getByRole("button", { name: "Cancelando..." });
+    await expect(pending).toBeDisabled();
+    await expect(dialog.getByLabel("Motivo do cancelamento")).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Voltar" })).toBeDisabled();
+    await pending.click({ force: true });
+    await pending.click({ force: true });
+    await page.keyboard.press("Escape");
+    await page.mouse.click(5, 5);
+    await expect(dialog).toBeVisible();
+
+    release();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText("Cancelada por você.")).toBeVisible();
+    expect(posts).toBe(1);
+  });
+
+  test("atualiza a lista quando o cancelamento falha por conflito", async ({ page }) => {
+    cancelResponse = { status: 409, json: { message: "Esta reserva não pode mais ser cancelada." } };
+    const dialog = await openCancelDialog(page);
+    listResponse = {
+      status: 200,
+      json: { items: [fakeOwnerReservation("res-confirmed", { status: "CANCELLED", cancelledBy: "GUEST", cancelReason: "Desistência" })] },
+    };
+    await dialog.getByLabel("Motivo do cancelamento").fill("Manutenção");
+    const callsBefore = listCalls;
+    await dialog.getByRole("button", { name: "Cancelar reserva", exact: true }).click();
+
+    await expect(dialog.getByRole("alert").filter({ hasText: "Esta reserva não pode mais ser cancelada." })).toBeVisible();
+    await expect.poll(() => listCalls).toBe(callsBefore + 1);
+    await dialog.getByRole("button", { name: "Voltar" }).click();
+    await expect(page.getByText("Cancelada pelo hóspede.")).toBeVisible();
+    await expect(page.getByText("Motivo: Desistência")).toBeVisible();
+    await expect(page.getByText("Confirmada", { exact: true })).toHaveCount(0);
+  });
+
   test("mostra estado vazio", async ({ page }) => {
     listResponse = { status: 200, json: { items: [] } };
     await page.goto("/meus-imoveis/reservas");
@@ -163,19 +226,47 @@ test.describe("reservas recebidas", () => {
   });
 
   test("mostra erro e recarrega ao tentar novamente", async ({ page }) => {
-    listResponse = { status: 500, json: { message: "Erro" } };
+    listResponse = { status: 500, json: { message: "Serviço indisponível." } };
     await page.goto("/meus-imoveis/reservas");
     await expect(page.getByText("Não foi possível carregar as reservas.")).toBeVisible();
+    await expect(page.getByText("Serviço indisponível.")).toBeVisible();
 
     listResponse = { status: 200, json: { items: reservationsFixture() } };
     await page.getByRole("button", { name: "Tentar novamente" }).click();
     await expect(page.getByText("Maria Hóspede")).toBeVisible();
   });
 
-  test("menu da conta e página de imóveis levam às reservas recebidas", async ({ page }) => {
+  test("link da página de imóveis leva às reservas recebidas", async ({ page }) => {
     await page.goto("/meus-imoveis");
     await expect(page.getByRole("link", { name: "Reservas recebidas" })).toHaveAttribute("href", "/meus-imoveis/reservas");
   });
+});
+
+test.describe("menu da conta", () => {
+  const viewports = [
+    { name: "desktop", size: { width: 1280, height: 800 } },
+    { name: "mobile", size: { width: 390, height: 844 } },
+  ];
+
+  for (const { name, size } of viewports) {
+    test(`${name}: dono vê reservas recebidas e minhas reservas`, async ({ page }) => {
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Minha conta" }).click();
+      await expect(page.getByRole("menuitem", { name: "Minhas reservas" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Reservas recebidas" })).toHaveAttribute("href", "/meus-imoveis/reservas");
+    });
+
+    test(`${name}: hóspede vê só minhas reservas`, async ({ page, context }) => {
+      await context.clearCookies();
+      await context.addCookies(guestCookies);
+      await page.setViewportSize(size);
+      await page.goto("/");
+      await page.getByRole("button", { name: "Minha conta" }).click();
+      await expect(page.getByRole("menuitem", { name: "Minhas reservas" })).toBeVisible();
+      await expect(page.getByRole("menuitem", { name: "Reservas recebidas" })).toHaveCount(0);
+    });
+  }
 });
 
 test.describe("exclusão de quarto", () => {

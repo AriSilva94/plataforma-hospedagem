@@ -21,6 +21,20 @@ export const reservationStatusLabels: Record<ReservationStatus, string> = {
   CANCELLED: "Cancelada",
 };
 
+export const reservationActor = { GUEST: "GUEST", OWNER: "OWNER", SYSTEM: "SYSTEM" } as const;
+
+export type ReservationActor = (typeof reservationActor)[keyof typeof reservationActor];
+
+const reservationActorLabels: Record<ReservationActor, string> = {
+  GUEST: "pelo hóspede",
+  OWNER: "pelo anfitrião",
+  SYSTEM: "pelo sistema",
+};
+
+export function cancelledByLabel(actor: ReservationActor, viewer: ReservationActor): string {
+  return actor === viewer ? "por você" : reservationActorLabels[actor];
+}
+
 export const reservationSchema = z.object({
   id: z.string(),
   status: z.enum(reservationStatus),
@@ -41,7 +55,7 @@ export const reservationSchema = z.object({
     coverUrl: z.string().nullable(),
   }),
   pix: z.object({ payload: z.string(), encodedImage: z.string() }).nullable(),
-  cancelledBy: z.string().nullable(),
+  cancelledBy: z.enum(reservationActor).nullable(),
   cancelReason: z.string().nullable(),
   createdAt: z.string(),
 });

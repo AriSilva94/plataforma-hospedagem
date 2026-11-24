@@ -11,10 +11,12 @@ export function CancelReservationDialog({
   reservation,
   onClose,
   onCancelled,
+  onFailed,
 }: {
   reservation: OwnerReservation | undefined;
   onClose: () => void;
   onCancelled: (updated: Reservation) => void;
+  onFailed: () => void;
 }) {
   const uid = useId();
   const [reason, setReason] = useState("");
@@ -34,6 +36,7 @@ export function CancelReservationDialog({
       onCancelled(await cancelOwnerReservation(reservation.id, reason));
     } catch (requestError) {
       setError(toErrorMessage(requestError));
+      onFailed();
     } finally {
       setPending(false);
     }
