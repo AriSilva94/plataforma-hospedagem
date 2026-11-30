@@ -42,6 +42,35 @@ const stories = () => [storyOf("story-1", "Suíte Premium", storyMedia ?? defaul
 
 const twoImages = () => [{ id: "m1", type: "IMAGE", url: `${apiUrl}/story.png` }, { id: "m2", type: "IMAGE", url: `${apiUrl}/story-2.png` }];
 
+type OwnerStory = {
+  roomId: string;
+  title: string;
+  propertyId: string;
+  propertyTitle: string;
+  coverUrl: string | null;
+  coverType: string | null;
+  storyMediaCount: number;
+  storyStatus: string;
+  storyRejectedReason: string | null;
+  storyExpiresAt: string | null;
+};
+
+let ownerStories: OwnerStory[] = [];
+
+const ownerStoryOf = (roomId: string, title: string, overrides: Partial<OwnerStory> = {}): OwnerStory => ({
+  roomId,
+  title,
+  propertyId: "p1",
+  propertyTitle: "Casa Central",
+  coverUrl: null,
+  coverType: null,
+  storyMediaCount: 0,
+  storyStatus: "PENDING",
+  storyRejectedReason: null,
+  storyExpiresAt: null,
+  ...overrides,
+});
+
 function rooms(prefix: string, featured: boolean) {
   return Array.from({ length: 6 }, (_, index) => ({
     id: `${prefix}-${index}`,
@@ -64,6 +93,7 @@ test.beforeAll(async () => {
     if (path?.endsWith(".png")) return response.writeHead(200, { "Content-Type": "image/png" }).end(png);
     if (path === "/rooms/stories") return response.end(JSON.stringify({ items: stories() }));
     if (path === "/favorites/room-ids") return response.end(JSON.stringify({ roomIds: [] }));
+    if (path === "/owner/rooms/stories") return response.end(JSON.stringify({ items: ownerStories }));
     response.writeHead(404).end("{}");
   });
   await new Promise<void>((resolve) => server.listen(Number(new URL(apiUrl).port), resolve));
@@ -78,6 +108,7 @@ test.beforeEach(async ({ context, page }) => {
   storyViewed = false;
   storyMedia = null;
   withSecondStory = false;
+  ownerStories = [];
   await context.addCookies([{ name: "access_token", value: "test-session", url: "http://localhost:3001" }]);
 });
 
@@ -113,6 +144,78 @@ test("story abre em tela cheia, avança entre mídias e fecha", async ({ page })
 
   await viewer.getByRole("button", { name: "Fechar story" }).click();
   await expect(viewer).toBeHidden();
+});
+
+test("meu story fica no início da lista e mostra o status real de cada quarto", async ({ page }) => {
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+  const lastWeek = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  ownerStories = [
+    ownerStoryOf("r1", "Suíte Azul", { coverUrl: `${apiUrl}/cover.png`, coverType: "IMAGE" }),
+    ownerStoryOf("r2", "Quarto Verde", { storyMediaCount: 1, storyStatus: "PENDING" }),
+    ownerStoryOf("r3", "Quarto Rosa", { storyMediaCount: 2, storyStatus: "APPROVED", storyExpiresAt: nextWeek }),
+    ownerStoryOf("r4", "Quarto Preto", { storyMediaCount: 1, storyStatus: "REJECTED", storyRejectedReason: "Imagem fora do padrão." }),
+    ownerStoryOf("r5", "Quarto Cinza", { storyMediaCount: 1, storyStatus: "APPROVED", storyExpiresAt: lastWeek }),
+    ownerStoryOf("r6", "Quarto Lilás", { storyMediaCount: 3, storyStatus: "PENDING" }),
+  ];
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+
+  const firstItem = page.locator("section[aria-labelledby='stories-titulo'] ul > li").first();
+  await expect(firstItem.getByRole("button", { name: "Adicionar foto ao meu story" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Adicionar foto ao meu story" }).click();
+  const dialog = page.getByRole("dialog", { name: "Meu story" });
+  const row = (name: RegExp) => dialog.getByRole("listitem").filter({ hasText: name });
+
+  await expect(row(/Suíte Azul/).locator("img")).toHaveCount(1);
+  await expect(row(/Suíte Azul/)).toContainText("Sem story");
+  await expect(row(/Quarto Verde/)).toContainText("Em análise");
+  await expect(row(/Quarto Rosa/)).toContainText("Aprovado");
+  await expect(row(/Quarto Rosa/)).toContainText("Visível até");
+  await expect(row(/Quarto Preto/)).toContainText("Recusado");
+  await expect(row(/Quarto Preto/)).toContainText("Imagem fora do padrão.");
+  await expect(row(/Quarto Cinza/)).toContainText("Expirado");
+  await expect(row(/Quarto Lilás/)).toContainText("3/3 fotos · limite atingido");
+  await expect(row(/Quarto Lilás/).getByRole("link", { name: "Gerenciar story do quarto Quarto Lilás" })).toHaveAttribute("href", "/meus-imoveis/p1/quartos/r6?secao=story");
+});
+
+test("meu story envia a foto e o status continua ao reabrir o modal", async ({ page }) => {
+  ownerStories = [ownerStoryOf("r1", "Suíte Azul"), ownerStoryOf("r2", "Quarto Verde")];
+  const uploads: string[] = [];
+  await page.route("**/owner/rooms/*/story/media", (route) => {
+    const roomId = new URL(route.request().url()).pathname.split("/")[3];
+    uploads.push(roomId);
+    ownerStories = ownerStories.map((story) => (story.roomId === roomId ? { ...story, storyMediaCount: story.storyMediaCount + 1 } : story));
+    return route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify({ id: "m9", type: "IMAGE", url: `${apiUrl}/story.png` }) });
+  });
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Adicionar foto ao meu story" }).click();
+  const dialog = page.getByRole("dialog", { name: "Meu story" });
+  const row = (name: RegExp) => dialog.getByRole("listitem").filter({ hasText: name });
+  await expect(row(/Quarto Verde/)).toContainText("Sem story");
+
+  const chooser = page.waitForEvent("filechooser");
+  await dialog.getByRole("button", { name: "Adicionar foto ao quarto Quarto Verde" }).click();
+  await (await chooser).setFiles({ name: "foto.png", mimeType: "image/png", buffer: png });
+
+  await expect(row(/Quarto Verde/)).toContainText("Em análise");
+  await expect(row(/Quarto Verde/)).toContainText("1/3 fotos");
+  await expect(row(/Suíte Azul/)).toContainText("Sem story");
+
+  await dialog.getByRole("button", { name: "Fechar" }).click();
+  await page.getByRole("button", { name: "Adicionar foto ao meu story" }).click();
+  await expect(row(/Quarto Verde/)).toContainText("Em análise");
+  expect(uploads).toEqual(["r2"]);
+});
+
+test("meu story sem quartos leva ao cadastro de imóveis", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+
+  await page.getByRole("button", { name: "Adicionar foto ao meu story" }).click();
+  await expect(page.getByRole("dialog", { name: "Meu story" }).getByRole("link", { name: "Anunciar meu espaço" })).toHaveAttribute("href", "/meus-imoveis");
 });
 
 test("story registra a visualização no backend e passa a constar como visto", async ({ page }) => {
