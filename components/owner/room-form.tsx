@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
+import { toast } from "sonner";
 import { LuArchive, LuArrowLeft, LuBanknote, LuBath, LuBedDouble, LuCigaretteOff, LuDoorOpen, LuSparkles, LuTrash2, LuUsers } from "react-icons/lu";
 import { FormActions, FormStatus } from "@/components/owner/form-actions";
 import { UnsavedChangesGuard } from "@/components/owner/unsaved-changes-guard";
@@ -33,8 +34,10 @@ import {
 } from "@/lib/owner-forms";
 import { sendApiRequest, toErrorMessage } from "@/lib/api";
 import {
+  archivedRoomMessage,
   bathroomTypeLabels,
   genderIdentityLabels,
+  isArchivedRoomResponse,
   roomAmenityGroups,
   roomAmenityLabels,
   roomDetailSchema,
@@ -157,7 +160,8 @@ export function RoomForm({
     setDeleting(true);
     setError(undefined);
     try {
-      await sendApiRequest(`/owner/rooms/${room.id}`, { method: "DELETE" });
+      const response = await sendApiRequest(`/owner/rooms/${room.id}`, { method: "DELETE" });
+      if (isArchivedRoomResponse(response)) toast(archivedRoomMessage);
       router.push(`/meus-imoveis/${propertyId}`);
       router.refresh();
     } catch (requestError) {

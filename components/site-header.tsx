@@ -6,14 +6,17 @@ import { usePathname, useRouter } from "next/navigation";
 import type { IconType } from "react-icons";
 import { BrandMark } from "@/components/brand-mark";
 import { InstallAppBanner } from "@/components/install-app-banner";
+import { NotificationsBell } from "@/components/notifications-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { useFieldPopover } from "@/components/use-field-popover";
+import { userRole } from "@/lib/admin";
 import { logout } from "@/lib/api";
 import {
-  LuBell,
+  LuCalendarCheck,
   LuChevronDown,
   LuGift,
   LuHouse,
+  LuInbox,
   LuLogIn,
   LuLogOut,
   LuPlus,
@@ -33,14 +36,6 @@ const profileMenuLinkClassName =
 const logoutMenuItemClassName =
   "flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-(--error) transition-colors hover:bg-(--error-soft)";
 const hoverCloseDelayMs = 150;
-
-function NotificationsPlaceholder() {
-  return (
-    <span role="img" aria-label="Notificações indisponíveis" className="flex size-10 items-center justify-center rounded-xl text-(--text-primary)/85">
-      <LuBell aria-hidden="true" size={19} />
-    </span>
-  );
-}
 
 export function SiteHeader({ user }: { user?: { name: string; roles: string[] } }) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
@@ -67,7 +62,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
           <BrandMark size="md" href="/" />
           <div className="flex-1" />
           <ThemeToggle />
-          {user ? <NotificationsPlaceholder /> : null}
+          {user ? <NotificationsBell /> : null}
         </div>
         <div className="mx-auto hidden h-18 w-full max-w-360 items-center px-6 md:grid md:grid-cols-[auto_1fr_auto] md:gap-4 md:px-10 lg:gap-6 lg:px-12">
           <BrandMark size="md" href="/" />
@@ -83,8 +78,8 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             <ThemeToggle />
             {user ? (
               <>
-                <NotificationsPlaceholder />
-                <DesktopAccountMenu onLogout={() => void endSession()} />
+                <NotificationsBell />
+                <DesktopAccountMenu isOwner={user.roles.includes(userRole.OWNER)} onLogout={() => void endSession()} />
                 {logoutError ? (
                   <p
                     role="alert"
@@ -130,6 +125,16 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             <LuUserRound aria-hidden="true" size={16} />
             Meu perfil
           </Link>
+          <Link role="menuitem" href="/reservas" className={profileMenuLinkClassName}>
+            <LuCalendarCheck aria-hidden="true" size={16} />
+            Minhas reservas
+          </Link>
+          {user?.roles.includes(userRole.OWNER) ? (
+            <Link role="menuitem" href="/meus-imoveis/reservas" className={profileMenuLinkClassName}>
+              <LuInbox aria-hidden="true" size={16} />
+              Reservas recebidas
+            </Link>
+          ) : null}
           <button
             role="menuitem"
             type="button"
@@ -145,7 +150,7 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
   );
 }
 
-function DesktopAccountMenu({ onLogout }: { onLogout: () => void }) {
+function DesktopAccountMenu({ isOwner, onLogout }: { isOwner: boolean; onLogout: () => void }) {
   const { anchorRef, isOpen, open, close, rootProps, panelProps } = useFieldPopover<HTMLButtonElement>();
   const closeTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
@@ -197,6 +202,16 @@ function DesktopAccountMenu({ onLogout }: { onLogout: () => void }) {
           <LuUserRound aria-hidden="true" size={16} />
           Meu perfil
         </Link>
+        <Link role="menuitem" href="/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
+          <LuCalendarCheck aria-hidden="true" size={16} />
+          Minhas reservas
+        </Link>
+        {isOwner ? (
+          <Link role="menuitem" href="/meus-imoveis/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
+            <LuInbox aria-hidden="true" size={16} />
+            Reservas recebidas
+          </Link>
+        ) : null}
         <button
           role="menuitem"
           type="button"

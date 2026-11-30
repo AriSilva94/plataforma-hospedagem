@@ -14,6 +14,7 @@ import { ChoiceOption, Counter, PhotoProgress, PhotoRow, StepHeading, shortcutKe
 import { sendApiRequest, toErrorMessage } from "@/lib/api";
 import { centsToInput, propertyGeneralSchema, propertyGuidedGeneralSchema, propertyGuidedLocationSchema, roomSchema } from "@/lib/owner-forms";
 import {
+  archivedRoomMessage,
   bathroomTypeLabels,
   bathroomTypes,
   bedCapacity,
@@ -22,6 +23,7 @@ import {
   formatCents,
   genderIdentities,
   genderIdentityLabels,
+  isArchivedRoomResponse,
   labelOf,
   propertyDetailSchema,
   propertyTypeLabels,
@@ -530,7 +532,11 @@ export function PropertyWizard({
     if (!last?.id || !property) return;
     setSaving(true);
     try {
-      await sendApiRequest(`/owner/rooms/${last.id}`, { method: "DELETE" });
+      const response = await sendApiRequest(`/owner/rooms/${last.id}`, { method: "DELETE" });
+      if (isArchivedRoomResponse(response)) {
+        setError(archivedRoomMessage);
+        return;
+      }
       setRooms((current) => current.slice(0, -1));
       setProperty(
         propertyDetailSchema.parse(

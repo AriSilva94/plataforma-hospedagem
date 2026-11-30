@@ -1,4 +1,4 @@
-import { genderIdentities, storyStatuses } from "@/lib/properties";
+import { coverTypeSchema, genderIdentities, storyStatuses } from "@/lib/properties";
 import { z } from "@/lib/zod";
 
 export const storyStatusLabels: Record<StoryStatus, string> = {
@@ -34,6 +34,27 @@ export const storySchema = z.object({
 export const storyListSchema = z.object({ items: z.array(storySchema) });
 
 export type Story = z.infer<typeof storySchema>;
+
+export const StoryStatusKind = { PENDING: "PENDING", APPROVED: "APPROVED", REJECTED: "REJECTED" } as const satisfies Record<StoryStatus, StoryStatus>;
+
+export const storyStatusTones = { PENDING: "warning", APPROVED: "success", REJECTED: "danger" } as const satisfies Record<StoryStatus, string>;
+
+export const ownerStorySchema = z.object({
+  roomId: z.string(),
+  title: z.string(),
+  propertyId: z.string(),
+  propertyTitle: z.string(),
+  coverUrl: z.string().nullable(),
+  coverType: coverTypeSchema,
+  storyMediaCount: z.number(),
+  storyStatus: z.enum(storyStatuses),
+  storyRejectedReason: z.string().nullable(),
+  storyExpiresAt: z.string().nullable(),
+});
+
+export const ownerStoryListSchema = z.object({ items: z.array(ownerStorySchema) });
+
+export type OwnerStory = z.infer<typeof ownerStorySchema>;
 
 export function isStoryExpired(expiresAt: string | null): boolean {
   return expiresAt !== null && new Date(expiresAt).getTime() <= Date.now();

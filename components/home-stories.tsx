@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { FaCrown } from "react-icons/fa6";
 import { LuStar } from "react-icons/lu";
+import { AddStoryButton } from "@/components/add-story-button";
 import { StoryViewer } from "@/components/story-viewer";
 import { sendApiRequest } from "@/lib/api";
 import type { Story } from "@/lib/stories";
@@ -21,8 +22,6 @@ export function HomeStories({ stories }: { stories: Story[] }) {
     () => [...stories.filter((story) => !story.viewed && !openedRoomIds.includes(story.roomId)), ...stories.filter((story) => story.viewed || openedRoomIds.includes(story.roomId))],
     [stories, openedRoomIds],
   );
-
-  if (stories.length === 0) return null;
 
   function markViewed(story: Story) {
     if (!isViewed(story)) setOpenedRoomIds((current) => [...current, story.roomId]);
@@ -53,6 +52,7 @@ export function HomeStories({ stories }: { stories: Story[] }) {
       </div>
 
       <ul className="-mx-6 flex gap-4 overflow-x-auto px-6 py-2 scrollbar-none md:-mx-10 md:px-10 lg:-mx-12 lg:px-12 [&::-webkit-scrollbar]:hidden">
+        <AddStoryButton />
         {ordered.map((story, index) => {
           const [first] = story.media;
           return (

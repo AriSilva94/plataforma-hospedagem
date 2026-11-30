@@ -5,6 +5,8 @@ export const roomAvailabilitySchema = z.object({
   windowEnd: z.string(),
   blockedWeekdays: z.array(z.number().int().min(0).max(6)),
   blockedDates: z.array(z.string()),
+  heldDates: z.array(z.string()),
+  reservedDates: z.array(z.string()),
 });
 
 export type RoomAvailability = z.infer<typeof roomAvailabilitySchema>;
@@ -29,4 +31,36 @@ export function isBlockedDay(day: Date, availability: RoomAvailability) {
 
 export function isOutsideWindow(day: Date, availability: RoomAvailability) {
   return day < parseIsoDate(availability.today) || day > parseIsoDate(availability.windowEnd);
+}
+
+export const occupiedNightKinds = { HELD: "held", RESERVED: "reserved" } as const;
+
+export type OccupiedNightKind = (typeof occupiedNightKinds)[keyof typeof occupiedNightKinds];
+
+export function occupiedNightKind(day: Date, availability: RoomAvailability): OccupiedNightKind | undefined {
+  const iso = toIsoDate(day);
+  if (availability.reservedDates.includes(iso)) return occupiedNightKinds.RESERVED;
+  if (availability.heldDates.includes(iso)) return occupiedNightKinds.HELD;
+  return undefined;
+}
+
+export function isOccupiedNight(day: Date, availability: RoomAvailability) {
+  return occupiedNightKind(day, availability) !== undefined;
+}
+
+export function isOwnerEditableDay(day: Date, availability: RoomAvailability) {
+  return !isOutsideWindow(day, availability) && !isOccupiedNight(day, availability);
+}
+
+export function isCheckInAllowed(day: Date, availability: RoomAvailability) {
+  return !isOutsideWindow(day, availability) && !isBlockedDay(day, availability) && !isOccupiedNight(day, availability);
+}
+
+export function isCheckOutAllowed(checkIn: Date, day: Date, availability: RoomAvailability) {
+  if (day <= checkIn || isOutsideWindow(day, availability)) return false;
+  for (const current = new Date(checkIn); current <= day; current.setDate(current.getDate() + 1)) {
+    if (isBlockedDay(current, availability)) return false;
+    if (current < day && isOccupiedNight(current, availability)) return false;
+  }
+  return true;
 }
