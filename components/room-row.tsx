@@ -2,36 +2,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { LuBadgeCheck, LuChevronRight, LuImage, LuUsers } from "react-icons/lu";
 import { CoverMedia } from "@/components/cover-media";
+import { availabilityStatusLabels, availabilityStatusStyles, type AvailabilityStatus } from "@/lib/availability";
 import { formatCents, type PublicPropertyDetail } from "@/lib/properties";
 
 type Room = PublicPropertyDetail["rooms"][number];
 
-const roomStatuses: Record<Room["availabilityStatus"], { label: string; dotClassName: string; badgeClassName: string }> = {
-  AVAILABLE: { label: "Disponível", dotClassName: "bg-(--success)", badgeClassName: "border-(--success)/38 bg-(--success-soft) text-(--success)" },
-  IN_RESERVATION: { label: "Em reserva", dotClassName: "bg-(--warning)", badgeClassName: "border-(--warning)/38 bg-(--warning-soft) text-(--warning)" },
-  RESERVED: { label: "Reservado", dotClassName: "bg-(--primary)", badgeClassName: "border-(--primary)/38 bg-(--primary-soft) text-(--primary-text)" },
-  BLOCKED: { label: "Indisponível", dotClassName: "bg-(--text-secondary)", badgeClassName: "border-(--border-strong)/50 bg-(--surface-raised) text-(--text-secondary)" },
-};
-
-export function RoomStatusLegend() {
+function StatusBadge({ status }: { status: AvailabilityStatus }) {
+  const { dot, badge } = availabilityStatusStyles[status];
   return (
-    <ul aria-label="Legenda de disponibilidade" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-(--text-secondary)">
-      {Object.values(roomStatuses).map(({ label, dotClassName }) => (
-        <li key={label} className="inline-flex items-center gap-1.5">
-          <span aria-hidden="true" className={`size-2.5 rounded-full ${dotClassName}`} />
-          {label}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function StatusBadge({ status }: { status: Room["availabilityStatus"] }) {
-  const { label, dotClassName, badgeClassName } = roomStatuses[status];
-  return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs leading-tight font-bold whitespace-nowrap ${badgeClassName}`}>
-      <span aria-hidden="true" className={`size-2 rounded-full ${dotClassName}`} />
-      {label}
+    <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs leading-tight font-bold whitespace-nowrap ${badge}`}>
+      <span aria-hidden="true" className={`size-2 rounded-full ${dot}`} />
+      {availabilityStatusLabels[status]}
     </span>
   );
 }

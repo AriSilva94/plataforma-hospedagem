@@ -29,7 +29,8 @@ import { PropertyPhotoGrid } from "@/components/property-gallery";
 import { PropertyTabs, type PropertyTab } from "@/components/property-tabs";
 import { propertyTypeColorClassNames, propertyTypeIcons } from "@/components/property-type-tag";
 import { OwnerPreviewBanner, PublicListingAside, PublicPropertyLoadNotice } from "@/components/public-property-parts";
-import { RoomRow, RoomStatusLegend } from "@/components/room-row";
+import { AvailabilityLegend } from "@/components/availability-legend";
+import { RoomRow } from "@/components/room-row";
 import { ScrollRow } from "@/components/scroll-row";
 import { SharedAreaPhotos } from "@/components/shared-area-photos";
 import { SiteHeader } from "@/components/site-header";
@@ -142,7 +143,7 @@ export default async function PublicPropertyPage({ params, searchParams }: PageP
     : undefined;
 
   const roomsPanel = (
-    <PanelBlock icon={LuBedDouble} title="Quartos e disponibilidade" count={visibleRooms.length} aside={<RoomStatusLegend />}>
+    <PanelBlock icon={LuBedDouble} title="Quartos e disponibilidade" count={visibleRooms.length} aside={<AvailabilityLegend />}>
       {periodLabel ? (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-xl bg-(--primary-soft) px-3 py-2 text-(--text-primary)" aria-live="polite">
           <p className="flex items-center gap-2">

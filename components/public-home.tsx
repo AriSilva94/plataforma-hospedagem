@@ -189,14 +189,14 @@ function CalendarDemo() {
           <span className="w-16 shrink-0 text-xs font-semibold text-(--text-secondary) md:max-lg:w-13">{room}</span>
           <div className="grid flex-1 grid-cols-7 gap-1">
             {days.map((free, day) => (
-              <span key={day} className={`h-5 rounded-md ${free ? "bg-(--success)/35" : "bg-(--text-primary)/8"}`} />
+              <span key={day} className={`h-5 rounded-md ${free ? "bg-(--success)/35" : "bg-(--warning)/35"}`} />
             ))}
           </div>
         </div>
       ))}
       <div className="mt-1 flex gap-4 text-xs text-(--text-secondary) short:max-md:hidden">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-(--success)/35" />Livre</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-(--text-primary)/8" />Ocupado</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-(--success)/35" />Disponível</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-(--warning)/35" />Reservado</span>
       </div>
     </div>
   );

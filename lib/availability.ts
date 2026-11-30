@@ -44,6 +44,40 @@ export function occupiedNightKind(day: Date, availability: RoomAvailability): Oc
   return undefined;
 }
 
+export const availabilityStatuses = {
+  AVAILABLE: "AVAILABLE",
+  IN_RESERVATION: "IN_RESERVATION",
+  RESERVED: "RESERVED",
+  BLOCKED: "BLOCKED",
+} as const;
+
+export type AvailabilityStatus = (typeof availabilityStatuses)[keyof typeof availabilityStatuses];
+
+export const availabilityStatusLabels: Record<AvailabilityStatus, string> = {
+  AVAILABLE: "Disponível",
+  IN_RESERVATION: "Em reserva",
+  RESERVED: "Reservado",
+  BLOCKED: "Indisponível",
+};
+
+export const availabilityStatusStyles: Record<AvailabilityStatus, { dot: string; legend: string; badge: string }> = {
+  AVAILABLE: { dot: "bg-(--success)", legend: "border-(--success) bg-(--success-soft)", badge: "border-(--success)/38 bg-(--success-soft) text-(--success)" },
+  IN_RESERVATION: { dot: "bg-(--primary)", legend: "border-(--primary) bg-(--primary-soft)", badge: "border-(--primary)/38 bg-(--primary-soft) text-(--primary-text)" },
+  RESERVED: { dot: "bg-(--warning)", legend: "border-(--warning) bg-(--warning-soft)", badge: "border-(--warning)/38 bg-(--warning-soft) text-(--warning)" },
+  BLOCKED: { dot: "bg-(--error)", legend: "border-(--error) bg-(--error)/15", badge: "border-(--error)/38 bg-(--error-soft) text-(--error)" },
+};
+
+export const occupiedNightStatuses: Record<OccupiedNightKind, AvailabilityStatus> = {
+  [occupiedNightKinds.HELD]: availabilityStatuses.IN_RESERVATION,
+  [occupiedNightKinds.RESERVED]: availabilityStatuses.RESERVED,
+};
+
+export function dayAvailabilityStatus(day: Date, availability: RoomAvailability): AvailabilityStatus {
+  const occupied = occupiedNightKind(day, availability);
+  if (occupied) return occupiedNightStatuses[occupied];
+  return isBlockedDay(day, availability) ? availabilityStatuses.BLOCKED : availabilityStatuses.AVAILABLE;
+}
+
 export function isOccupiedNight(day: Date, availability: RoomAvailability) {
   return occupiedNightKind(day, availability) !== undefined;
 }
