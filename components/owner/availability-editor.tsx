@@ -5,28 +5,29 @@ import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { FormStatus } from "@/components/owner/form-actions";
 import { cardClassName, primaryButtonClassName, secondaryButtonClassName } from "@/components/owner/styles";
 import { sendApiRequest, toErrorMessage } from "@/lib/api";
+import { AvailabilityLegend } from "@/components/availability-legend";
 import {
+  availabilityStatusLabels,
+  availabilityStatuses,
   isOwnerEditableDay,
   occupiedNightKind,
-  occupiedNightKinds,
+  occupiedNightStatuses,
   parseIsoDate,
   roomAvailabilitySchema,
   toIsoDate,
   weekdayNames,
   weekdayShortLabels,
-  type OccupiedNightKind,
   type RoomAvailability,
 } from "@/lib/availability";
 
 const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
 const weekdayInitials = ["D", "S", "T", "Q", "Q", "S", "S"];
-const occupiedLabels: Record<OccupiedNightKind, string> = { [occupiedNightKinds.HELD]: "em reserva", [occupiedNightKinds.RESERVED]: "reservado" };
 
 const navigationButtonClassName =
   "flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-secondary) outline-hidden transition-colors hover:bg-(--primary-soft) hover:text-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
 const dayClassName =
-  "relative flex size-10 touch-none items-center justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden select-none enabled:hover:ring-1 enabled:hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:opacity-50 enabled:aria-pressed:text-(--error) enabled:aria-pressed:line-through data-[occupied=held]:bg-(--warning-soft) data-[occupied=held]:text-(--warning) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--primary-soft) data-[occupied=reserved]:text-(--primary-text) data-[occupied=reserved]:disabled:opacity-100 md:size-9";
+  "relative flex size-10 touch-none items-center justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden select-none enabled:hover:ring-1 enabled:hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:opacity-50 enabled:aria-pressed:text-(--error) enabled:aria-pressed:line-through data-[available=true]:bg-(--success-soft) data-[available=true]:text-(--success) data-[occupied=held]:bg-(--primary-soft) data-[occupied=held]:text-(--primary-text) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--warning-soft) data-[occupied=reserved]:text-(--warning) data-[occupied=reserved]:disabled:opacity-100 md:size-9";
 const cellClassName =
   "relative flex h-11 justify-center [--r:1.25rem] md:h-10 md:[--r:1.125rem] before:pointer-events-none before:absolute before:inset-y-0.5 before:bg-(--error)/15";
 const bandClassNames = {
@@ -217,24 +218,7 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
             <h2 id="availability-dates-title" className="text-base font-bold text-(--text-primary)">
               Datas bloqueadas
             </h2>
-            <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-semibold text-(--text-primary)">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--border-strong) bg-(--surface)" />
-                Livre
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--error) bg-(--error)/15" />
-                Bloqueado
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--warning) bg-(--warning-soft)" />
-                Em reserva
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-3.5 rounded-full border-2 border-(--primary) bg-(--primary-soft)" />
-                Reservado
-              </span>
-            </div>
+            <AvailabilityLegend />
           </div>
 
           <div className="mt-4 mb-1 flex items-center justify-between gap-1">
@@ -279,8 +263,9 @@ export function AvailabilityEditor({ roomId, initial }: { roomId: string; initia
                     type="button"
                     disabled={!isEditable(day)}
                     data-occupied={occupied}
+                    data-available={isEditable(day) && !occupied && !blocked}
                     aria-pressed={occupied ? undefined : blocked}
-                    aria-label={`${longDateFormatter.format(day)}, ${occupied ? occupiedLabels[occupied] : blocked ? "bloqueado" : "livre"}`}
+                    aria-label={`${longDateFormatter.format(day)}, ${availabilityStatusLabels[occupied ? occupiedNightStatuses[occupied] : blocked ? availabilityStatuses.BLOCKED : availabilityStatuses.AVAILABLE].toLowerCase()}`}
                     className={dayClassName}
                     onPointerDown={(event) => {
                       if (event.button !== 0) return;

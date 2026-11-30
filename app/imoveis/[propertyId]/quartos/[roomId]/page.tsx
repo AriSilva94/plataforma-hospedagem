@@ -10,6 +10,7 @@ import {
   LuBath,
   LuBedDouble,
   LuCalendarCheck,
+  LuCalendarClock,
   LuCalendarDays,
   LuCalendarX,
   LuCheck,
@@ -31,7 +32,18 @@ import { ScrollRow } from "@/components/scroll-row";
 import { SiteHeader } from "@/components/site-header";
 import { StayPicker } from "@/components/stay-picker";
 import { iconOf, roomAmenityIcons, sharedAreaTypeIcons } from "@/lib/amenity-icons";
-import { isBlockedDay, isOccupiedNight, isOutsideWindow, parseIsoDate, roomAvailabilitySchema, type RoomAvailability } from "@/lib/availability";
+import {
+  availabilityStatusLabels,
+  availabilityStatusStyles,
+  dayAvailabilityStatus,
+  isBlockedDay,
+  isOccupiedNight,
+  isOutsideWindow,
+  parseIsoDate,
+  roomAvailabilitySchema,
+  type AvailabilityStatus,
+  type RoomAvailability,
+} from "@/lib/availability";
 import { getCurrentUser } from "@/lib/current-user";
 import { initialsOf } from "@/lib/initials";
 import {
@@ -69,9 +81,16 @@ function upcomingDays(availability: RoomAvailability) {
     .map((day, index) => ({
       day,
       label: index === 0 ? "Hoje" : index === 1 ? "Amanhã" : weekdayFormatter.format(day).replace(".", ""),
-      blocked: isBlockedDay(day, availability) || isOccupiedNight(day, availability),
+      status: dayAvailabilityStatus(day, availability),
     }));
 }
+
+const availabilityStatusIcons: Record<AvailabilityStatus, IconType> = {
+  AVAILABLE: LuCalendarCheck,
+  IN_RESERVATION: LuCalendarClock,
+  RESERVED: LuCalendarClock,
+  BLOCKED: LuCalendarX,
+};
 
 function firstFreeDay(availability: RoomAvailability) {
   const windowEnd = parseIsoDate(availability.windowEnd);
@@ -258,21 +277,19 @@ export default async function PublicRoomPage({ params, searchParams }: PageProps
                   }
                 >
                   <ScrollRow className="gap-2">
-                    {upcomingDays(availability).map(({ day, label, blocked }) => (
-                      <li
-                        key={day.getTime()}
-                        className={`flex min-w-28 shrink-0 flex-1 items-start gap-2 rounded-xl border px-3 py-2.5 ${
-                          blocked ? "border-(--error)/38 bg-(--error-soft) text-(--error)" : "border-(--success)/38 bg-(--success-soft) text-(--success)"
-                        }`}
-                      >
-                        {blocked ? <LuCalendarX aria-hidden="true" size={16} className="mt-0.5 shrink-0" /> : <LuCalendarCheck aria-hidden="true" size={16} className="mt-0.5 shrink-0" />}
-                        <span className="leading-tight">
-                          <span className="block text-xs font-bold first-letter:uppercase">{label}</span>
-                          <span className="block text-sm font-extrabold text-(--text-primary) tabular-nums">{dayMonthFormatter.format(day)}</span>
-                          <span className="block text-xs font-semibold">{blocked ? "Indisponível" : "Disponível"}</span>
-                        </span>
-                      </li>
-                    ))}
+                    {upcomingDays(availability).map(({ day, label, status }) => {
+                      const StatusIcon = availabilityStatusIcons[status];
+                      return (
+                        <li key={day.getTime()} className={`flex min-w-28 shrink-0 flex-1 items-start gap-2 rounded-xl border px-3 py-2.5 ${availabilityStatusStyles[status].badge}`}>
+                          <StatusIcon aria-hidden="true" size={16} className="mt-0.5 shrink-0" />
+                          <span className="leading-tight">
+                            <span className="block text-xs font-bold first-letter:uppercase">{label}</span>
+                            <span className="block text-sm font-extrabold text-(--text-primary) tabular-nums">{dayMonthFormatter.format(day)}</span>
+                            <span className="block text-xs font-semibold">{availabilityStatusLabels[status]}</span>
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ScrollRow>
                 </RoomPanel>
               ) : null}

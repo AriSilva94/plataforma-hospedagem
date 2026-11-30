@@ -2,7 +2,7 @@ import Link from "next/link";
 import { LuImage } from "react-icons/lu";
 import { CoverMedia } from "@/components/cover-media";
 import { StatusBadge } from "@/components/owner/status-badge";
-import { MediaKind, formatCents } from "@/lib/properties";
+import { formatCents } from "@/lib/properties";
 import {
   formatReservationDate,
   formatReservationPlace,
@@ -21,7 +21,7 @@ export function ReservationCard({ reservation }: { reservation: Reservation }) {
     >
       <div className="relative aspect-4/3 w-28 shrink-0 self-start overflow-hidden rounded-xl bg-(--surface-raised) sm:w-40">
         {room.coverUrl ? (
-          <CoverMedia url={room.coverUrl} type={MediaKind.IMAGE} sizes="160px" className="transition-transform duration-300 group-hover:scale-103" />
+          <CoverMedia url={room.coverUrl} type={room.coverType} sizes="160px" className="transition-transform duration-300 group-hover:scale-103" />
         ) : (
           <div className="flex size-full items-center justify-center text-(--text-secondary)">
             <LuImage aria-hidden="true" size={24} />

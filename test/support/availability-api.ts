@@ -49,5 +49,5 @@ export function dayButton(page: Page, date: Date) {
 
 export function ownerDayButton(page: Page, date: Date) {
   const label = dayLabelFormatter.format(date).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return page.getByRole("button", { name: new RegExp(`^${label}, (bloqueado|livre)$`) });
+  return page.getByRole("button", { name: new RegExp(`^${label}, (indisponível|disponível)$`) });
 }

@@ -5,13 +5,15 @@ import { useState } from "react";
 import { LuChevronLeft, LuChevronRight, LuMinus, LuPlus, LuX } from "react-icons/lu";
 import { useFieldPopover } from "@/components/use-field-popover";
 import { ApiRequestError, toErrorMessage } from "@/lib/api";
+import { AvailabilityLegend } from "@/components/availability-legend";
 import {
+  availabilityStatusLabels,
   isBlockedDay,
   isCheckInAllowed,
   isCheckOutAllowed,
   isOutsideWindow,
   occupiedNightKind,
-  occupiedNightKinds,
+  occupiedNightStatuses,
   parseIsoDate,
   toIsoDate,
   type OccupiedNightKind,
@@ -26,7 +28,6 @@ const weekdays = ["D", "S", "T", "Q", "Q", "S", "S"];
 const monthFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" });
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short", year: "numeric" });
 const shortDateFormatter = new Intl.DateTimeFormat("pt-BR");
-const occupiedLabels: Record<OccupiedNightKind, string> = { [occupiedNightKinds.HELD]: "em reserva", [occupiedNightKinds.RESERVED]: "reservado" };
 
 const navigationButtonClassName =
   "flex size-9 shrink-0 items-center justify-center rounded-xl text-(--text-secondary) outline-hidden transition-colors hover:bg-(--primary-soft) hover:text-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent";
@@ -52,6 +53,7 @@ export function MonthGrid({
   month,
   isDisabled,
   isBlocked,
+  isAvailable,
   occupiedKind,
   checkIn,
   rangeEnd,
@@ -61,6 +63,7 @@ export function MonthGrid({
   month: Date;
   isDisabled: (day: Date) => boolean;
   isBlocked?: (day: Date) => boolean;
+  isAvailable?: (day: Date) => boolean;
   occupiedKind?: (day: Date) => OccupiedNightKind | undefined;
   checkIn?: Date;
   rangeEnd?: Date;
@@ -106,13 +109,14 @@ export function MonthGrid({
                 disabled={isDisabled(day)}
                 data-selected={selected}
                 data-blocked={isBlocked?.(day) ?? false}
+                data-available={!rangePosition(day) && (isAvailable?.(day) ?? false)}
                 data-occupied={occupied}
                 aria-pressed={selected}
-                aria-label={occupied ? `${longDateFormatter.format(day)}, ${occupiedLabels[occupied]}` : longDateFormatter.format(day)}
+                aria-label={occupied ? `${longDateFormatter.format(day)}, ${availabilityStatusLabels[occupiedNightStatuses[occupied]].toLowerCase()}` : longDateFormatter.format(day)}
                 onClick={() => onSelect(day)}
                 onPointerEnter={() => onHover(day)}
                 onFocus={() => onHover(day)}
-                className="flex size-10 items-center md:size-9 justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden transition-colors hover:ring-1 hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:line-through disabled:opacity-50 disabled:hover:ring-0 data-[blocked=true]:bg-(--error)/15 data-[blocked=true]:text-(--error) data-[blocked=true]:disabled:opacity-100 data-[occupied=held]:bg-(--warning-soft) data-[occupied=held]:text-(--warning) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--primary-soft) data-[occupied=reserved]:text-(--primary-text) data-[occupied=reserved]:disabled:opacity-100 data-[selected=true]:bg-(--primary) data-[selected=true]:text-(--on-primary)"
+                className="flex size-10 items-center md:size-9 justify-center rounded-full text-sm font-semibold text-(--text-primary) tabular-nums outline-hidden transition-colors hover:ring-1 hover:ring-(--text-primary) focus-visible:ring-2 focus-visible:ring-(--focus-ring) disabled:cursor-not-allowed disabled:text-(--text-secondary) disabled:line-through disabled:opacity-50 disabled:hover:ring-0 data-[available=true]:bg-(--success-soft) data-[available=true]:text-(--success) data-[blocked=true]:bg-(--error)/15 data-[blocked=true]:text-(--error) data-[blocked=true]:disabled:opacity-100 data-[occupied=held]:bg-(--primary-soft) data-[occupied=held]:text-(--primary-text) data-[occupied=held]:disabled:opacity-100 data-[occupied=reserved]:bg-(--warning-soft) data-[occupied=reserved]:text-(--warning) data-[occupied=reserved]:disabled:opacity-100 data-[selected=true]:bg-(--primary) data-[selected=true]:text-(--on-primary)"
               >
                 {day.getDate()}
               </button>
@@ -165,6 +169,10 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
 
   function isDayBlocked(day: Date) {
     return Boolean(availability) && day >= today && !isOutsideWindow(day, availability!) && isBlockedDay(day, availability!);
+  }
+
+  function isDayAvailable(day: Date) {
+    return Boolean(availability) && !isDayDisabled(day) && !isDayBlocked(day) && !occupiedKind(day);
   }
 
   function openCalendar() {
@@ -264,24 +272,7 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
               </p>
             </div>
             {availability ? (
-              <div aria-hidden="true" className="flex items-center gap-3 text-xs font-semibold whitespace-nowrap text-(--text-primary)">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3.5 rounded-full border-2 border-(--border-strong) bg-(--surface)" />
-                  Disponível
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3.5 rounded-full border-2 border-(--warning) bg-(--warning-soft)" />
-                  Em reserva
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3.5 rounded-full border-2 border-(--primary) bg-(--primary-soft)" />
-                  Reservado
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="size-3.5 rounded-full border-2 border-(--error) bg-(--error)/15" />
-                  Indisponível
-                </span>
-              </div>
+              <AvailabilityLegend />
             ) : null}
           </div>
 
@@ -310,7 +301,7 @@ export function StayPicker({ capacity, availability, disabled = false, roomId, p
                       <LuChevronRight aria-hidden="true" size={18} />
                     </button>
                   </div>
-                  <MonthGrid key={month.getTime()} month={month} isDisabled={isDayDisabled} isBlocked={isDayBlocked} occupiedKind={occupiedKind} checkIn={checkIn} rangeEnd={rangeEnd} onSelect={selectDay} onHover={setHovered} />
+                  <MonthGrid key={month.getTime()} month={month} isDisabled={isDayDisabled} isBlocked={isDayBlocked} isAvailable={isDayAvailable} occupiedKind={occupiedKind} checkIn={checkIn} rangeEnd={rangeEnd} onSelect={selectDay} onHover={setHovered} />
                 </div>
               ))}
             </div>
