@@ -1,4 +1,5 @@
 import { sendApiRequest } from "@/lib/api";
+import { coverTypeSchema } from "@/lib/properties";
 import { z } from "@/lib/zod";
 
 export const reservationStatus = {
@@ -53,6 +54,7 @@ export const reservationSchema = z.object({
     city: z.string(),
     state: z.string(),
     coverUrl: z.string().nullable(),
+    coverType: coverTypeSchema,
   }),
   pix: z.object({ payload: z.string(), encodedImage: z.string() }).nullable(),
   cancelledBy: z.enum(reservationActor).nullable(),
