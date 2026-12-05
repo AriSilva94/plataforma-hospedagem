@@ -66,7 +66,9 @@ export type Reservation = z.infer<typeof reservationSchema>;
 
 export const reservationListSchema = z.object({ items: z.array(reservationSchema) });
 
-export const ownerReservationSchema = reservationSchema.omit({ pix: true }).extend({ guest: z.object({ name: z.string() }) });
+export const ownerReservationSchema = reservationSchema
+  .omit({ pix: true })
+  .extend({ guest: z.object({ name: z.string() }), netReceivedCents: z.number().int().nullable().default(null) });
 
 export type OwnerReservation = z.infer<typeof ownerReservationSchema>;
 
