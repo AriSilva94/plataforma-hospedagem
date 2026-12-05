@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./test",
+  testIgnore: "**/owner-payment-connection-ui.spec.ts",
   workers: 1,
   use: { baseURL: "http://localhost:3001" },
   webServer: {

@@ -22,6 +22,7 @@ import {
   LuPlus,
   LuSearch,
   LuUserRound,
+  LuWallet,
 } from "react-icons/lu";
 
 const publicNavItems = [
@@ -130,10 +131,16 @@ export function SiteHeader({ user }: { user?: { name: string; roles: string[] } 
             Minhas reservas
           </Link>
           {user?.roles.includes(userRole.OWNER) ? (
-            <Link role="menuitem" href="/meus-imoveis/reservas" className={profileMenuLinkClassName}>
-              <LuInbox aria-hidden="true" size={16} />
-              Reservas recebidas
-            </Link>
+            <>
+              <Link role="menuitem" href="/meus-imoveis/reservas" className={profileMenuLinkClassName}>
+                <LuInbox aria-hidden="true" size={16} />
+                Reservas recebidas
+              </Link>
+              <Link role="menuitem" href="/meus-imoveis/recebimentos" onClick={() => setProfileMenuOpen(false)} className={profileMenuLinkClassName}>
+                <LuWallet aria-hidden="true" size={16} />
+                Recebimentos
+              </Link>
+            </>
           ) : null}
           <button
             role="menuitem"
@@ -207,10 +214,16 @@ function DesktopAccountMenu({ isOwner, onLogout }: { isOwner: boolean; onLogout:
           Minhas reservas
         </Link>
         {isOwner ? (
-          <Link role="menuitem" href="/meus-imoveis/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
-            <LuInbox aria-hidden="true" size={16} />
-            Reservas recebidas
-          </Link>
+          <>
+            <Link role="menuitem" href="/meus-imoveis/reservas" onClick={() => close()} className={profileMenuLinkClassName}>
+              <LuInbox aria-hidden="true" size={16} />
+              Reservas recebidas
+            </Link>
+            <Link role="menuitem" href="/meus-imoveis/recebimentos" onClick={() => close()} className={profileMenuLinkClassName}>
+              <LuWallet aria-hidden="true" size={16} />
+              Recebimentos
+            </Link>
+          </>
         ) : null}
         <button
           role="menuitem"

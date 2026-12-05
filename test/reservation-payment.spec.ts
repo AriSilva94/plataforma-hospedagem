@@ -76,6 +76,15 @@ test.describe("pagamento da reserva", () => {
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(pixPayload);
   });
 
+  test("mostra só o copia e cola quando o PIX vem sem imagem", async ({ page }) => {
+    current = fakeReservation({ pix: { payload: pixPayload, encodedImage: null } });
+    await page.goto(`/reservas/${reservationId}`);
+
+    await expect(page.getByRole("heading", { name: "Pague com PIX" })).toBeVisible();
+    await expect(page.getByLabel("Código PIX copia e cola")).toHaveValue(pixPayload);
+    await expect(page.locator('img[alt="QR Code PIX"]')).toHaveCount(0);
+  });
+
   test("troca para reserva confirmada quando a API muda o status", async ({ page }) => {
     await page.goto(`/reservas/${reservationId}`);
     await expect(page.getByRole("heading", { name: "Pague com PIX" })).toBeVisible();
