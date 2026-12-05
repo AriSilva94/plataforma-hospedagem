@@ -1,6 +1,7 @@
 import { expect, request, test, type BrowserContext, type Page } from "@playwright/test";
 import { isOwnerEditableDay, parseIsoDate, type RoomAvailability } from "@/lib/availability";
 import { archivedRoomMessage, isArchivedRoomResponse } from "@/lib/properties";
+import { estimatedNetCents } from "@/lib/owner-payment-connection";
 import { ownerCancelReasonError } from "@/lib/reservations";
 import { apiUrl, findSeedRoom, loginAsOwner } from "./support/availability-api";
 
@@ -97,6 +98,12 @@ test.describe("regras puras", () => {
     expect(ownerCancelReasonError("a".repeat(501))).toBeDefined();
   });
 
+  test("estima o líquido da diária com a taxa de 0,99% arredondada ao centavo", () => {
+    expect(estimatedNetCents(15000)).toBe(14851);
+    expect(estimatedNetCents(10000)).toBe(9901);
+    expect(estimatedNetCents(5050)).toBe(5000);
+  });
+
   test("reconhece a resposta de quarto arquivado", () => {
     expect(isArchivedRoomResponse({ archived: true })).toBe(true);
     expect(isArchivedRoomResponse(null)).toBe(false);
@@ -104,6 +111,20 @@ test.describe("regras puras", () => {
 });
 
 test.describe("reservas recebidas", () => {
+  test("mostra o valor líquido recebido do Mercado Pago com total e taxa, e só o total quando ainda não há recebimento", async ({ page }) => {
+    listResponse = {
+      status: 200,
+      json: { items: [fakeOwnerReservation("res-confirmed", { netReceivedCents: 19802 }), fakeOwnerReservation("res-awaiting", { status: "AWAITING_PAYMENT", guest: { name: "João Aguardando" }, totalCents: 35000 })] },
+    };
+    await page.goto("/meus-imoveis/reservas");
+    const confirmed = page.getByRole("listitem").filter({ hasText: "Maria Hóspede" });
+    await expect(confirmed.getByText("Você recebeu R$ 198,02")).toBeVisible();
+    await expect(confirmed.getByText("Recebido no Mercado Pago · pago R$ 200,00, taxa R$ 1,98")).toBeVisible();
+    const awaiting = page.getByRole("listitem").filter({ hasText: "João Aguardando" });
+    await expect(awaiting.getByText("R$ 350,00", { exact: true })).toBeVisible();
+    await expect(awaiting.getByText(/Recebido no Mercado Pago/)).toHaveCount(0);
+  });
+
   test("lista hóspede pelo nome, datas, total e status sem e-mail ou telefone", async ({ page }) => {
     await page.goto("/meus-imoveis/reservas");
 

@@ -7,6 +7,7 @@ import { LuArrowLeft, LuArrowRight, LuBath, LuBedDouble, LuCalendarDays, LuCamer
 import { propertyTypeIcons } from "@/components/property-type-tag";
 import { bedTypeIcons, roomAmenityIcons, sharedAreaTypeIcons } from "@/lib/amenity-icons";
 import { ConfirmDialog } from "@/components/owner/confirm-dialog";
+import { NetPriceEstimate } from "@/components/owner/net-price-estimate";
 import { MediaGallery } from "@/components/owner/media-gallery";
 import { fieldClassName, primaryButtonClassName, secondaryButtonClassName } from "@/components/owner/styles";
 import { formatPostalCode, WizardAddressStep, type WizardAddress } from "@/components/owner/wizard-address-step";
@@ -1136,6 +1137,7 @@ export function PropertyWizard({
                 />
                 <span className="text-sm text-(--text-secondary)">/ noite</span>
               </div>
+              <NetPriceEstimate price={room.price} />
             </div>
           );
         }

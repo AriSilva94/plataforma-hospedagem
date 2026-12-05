@@ -6,6 +6,7 @@ import { LuPencil } from "react-icons/lu";
 import { FieldError } from "@/components/field-error";
 import { Modal } from "@/components/owner/modal";
 import { ModalActions } from "@/components/owner/modal-actions";
+import { NetPriceEstimate } from "@/components/owner/net-price-estimate";
 import { fieldClassName, labelClassName } from "@/components/owner/styles";
 import { sendApiRequest, toErrorMessage } from "@/lib/api";
 import { centsToInput, roomSchema } from "@/lib/owner-forms";
@@ -77,6 +78,7 @@ export function RoomPriceEditor({ roomId, roomTitle, priceCents }: { roomId: str
               className={fieldClassName}
             />
             <FieldError id={`price-${roomId}-error`} message={error} />
+            <NetPriceEstimate price={value} />
           </div>
           <ModalActions pending={pending} submitLabel="Salvar valor" onCancel={close} />
         </form>

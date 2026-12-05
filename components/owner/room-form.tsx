@@ -13,6 +13,7 @@ import { ChoiceGroup, optionsFrom } from "@/components/owner/choice-group";
 import { ConfirmDialog } from "@/components/owner/confirm-dialog";
 import { FieldError } from "@/components/field-error";
 import { FormSection } from "@/components/owner/form-section";
+import { NetPriceEstimate } from "@/components/owner/net-price-estimate";
 import { HouseServicesFields } from "@/components/owner/house-services-fields";
 import { RoomBedsFields } from "@/components/owner/room-beds-fields";
 import { roomAmenityIcons } from "@/lib/amenity-icons";
@@ -104,6 +105,7 @@ export function RoomForm({
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
   const hasCleaner = useWatch({ control, name: "hasCleaner" });
+  const price = useWatch({ control, name: "price" });
   const lastAvailableRoom = room?.property.status === "ACTIVE" && room.status === "AVAILABLE" && room.property.availableRoomCount === 1;
 
   async function save({ price, ...values }: RoomValues) {
@@ -225,6 +227,7 @@ export function RoomForm({
               </span>
             </div>
             <FieldError id={`${uid}-price-error`} message={errors.price?.message} />
+            <NetPriceEstimate price={price} />
           </div>
           <div>
             <label htmlFor={`${uid}-capacity`} className={labelClassName}>Capacidade</label>

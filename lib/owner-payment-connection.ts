@@ -9,6 +9,12 @@ export const ownerPaymentConnectionSchema = z.object({
 
 export type OwnerPaymentConnection = z.infer<typeof ownerPaymentConnectionSchema>;
 
+const PIX_FEE_RATE = 0.0099;
+
+export function estimatedNetCents(cents: number): number {
+  return cents - Math.round(cents * PIX_FEE_RATE);
+}
+
 const authorizationResponseSchema = z.object({ authorizationUrl: z.url() });
 const authorizationHosts = ["auth.mercadopago.com.br", "auth.mercadopago.com"];
 

@@ -169,7 +169,20 @@ export function OwnerReservationList() {
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-base font-extrabold text-(--text-primary) tabular-nums">{formatCents(reservation.totalCents)}</p>
+                {reservation.netReceivedCents === null ? (
+                  <p className="text-base font-extrabold text-(--text-primary) tabular-nums">{formatCents(reservation.totalCents)}</p>
+                ) : (
+                  <div>
+                    <p className="text-base font-extrabold text-(--text-primary) tabular-nums">
+                      <span className="sr-only">Você recebeu </span>
+                      {formatCents(reservation.netReceivedCents)}
+                    </p>
+                    <p className="text-xs text-(--text-secondary) tabular-nums">
+                      Recebido no Mercado Pago · pago <span className="whitespace-nowrap">{formatCents(reservation.totalCents)}</span>, taxa{" "}
+                      <span className="whitespace-nowrap">{formatCents(reservation.totalCents - reservation.netReceivedCents)}</span>
+                    </p>
+                  </div>
+                )}
                 {reservation.status === reservationStatus.CONFIRMED ? (
                   <button
                     type="button"
