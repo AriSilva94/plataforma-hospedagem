@@ -56,7 +56,7 @@ export const reservationSchema = z.object({
     coverUrl: z.string().nullable(),
     coverType: coverTypeSchema,
   }),
-  pix: z.object({ payload: z.string(), encodedImage: z.string() }).nullable(),
+  pix: z.object({ payload: z.string(), encodedImage: z.string().nullable() }).nullable(),
   cancelledBy: z.enum(reservationActor).nullable(),
   cancelReason: z.string().nullable(),
   createdAt: z.string(),

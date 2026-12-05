@@ -269,7 +269,9 @@ function PixPayment({ reservation, pix, pollFailed }: { reservation: Reservation
       <h1 className="text-2xl font-extrabold text-(--text-primary)">Pague com PIX</h1>
       <p className="mt-1 text-lg font-bold text-(--text-primary) tabular-nums">{formatCents(reservation.totalCents)}</p>
       <div className="mt-5 flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-        <Image unoptimized width={192} height={192} src={pixImageSource(pix.encodedImage)} alt="QR Code PIX" className="size-48 shrink-0 rounded-xl border border-(--border) bg-white p-2" />
+        {pix.encodedImage ? (
+          <Image unoptimized width={192} height={192} src={pixImageSource(pix.encodedImage)} alt="QR Code PIX" className="size-48 shrink-0 rounded-xl border border-(--border) bg-white p-2" />
+        ) : null}
         <div className="w-full min-w-0">
           <ol className="list-decimal space-y-1 pl-5 text-sm text-(--text-secondary)">
             <li>Abra o app do seu banco e escolha pagar com PIX.</li>

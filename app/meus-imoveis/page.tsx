@@ -18,9 +18,14 @@ export default async function MyPropertiesPage() {
     <OwnerPage
       title="Meus imóveis"
       actions={
-        <Link href="/meus-imoveis/reservas" className={secondaryButtonClassName}>
-          Reservas recebidas
-        </Link>
+        <>
+          <Link href="/meus-imoveis/recebimentos" className={secondaryButtonClassName}>
+            Recebimentos
+          </Link>
+          <Link href="/meus-imoveis/reservas" className={secondaryButtonClassName}>
+            Reservas recebidas
+          </Link>
+        </>
       }
       description="Cadastre o imóvel como anúncio principal e adicione os quartos e suítes reserváveis dentro dele."
     >

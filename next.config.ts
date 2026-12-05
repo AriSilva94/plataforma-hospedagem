@@ -20,6 +20,7 @@ function mediaRemotePatterns(): RemotePattern[] {
 }
 
 const nextConfig: NextConfig = {
+  distDir: process.env.PAYMENTS_E2E === "true" ? ".next-payments-e2e" : ".next",
   output: "standalone",
   poweredByHeader: false,
   images: { remotePatterns: mediaRemotePatterns() },
