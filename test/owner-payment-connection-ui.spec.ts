@@ -7,18 +7,26 @@ let getStatus = 200;
 let authorizeStatus = 200;
 let authorizationUrl = "https://auth.mercadopago.com.br/authorization?client_id=123&state=opaque";
 let authorizeCalls = 0;
+let disconnectStatus = 204;
+let disconnectCalls = 0;
 
 test.beforeAll(async () => {
   server = createServer((request, response) => {
     response.setHeader("Content-Type", "application/json");
     response.setHeader("Access-Control-Allow-Origin", "http://localhost:3001");
     response.setHeader("Access-Control-Allow-Credentials", "true");
-    response.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    response.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
     response.setHeader("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Protection");
     if (request.method === "OPTIONS") return response.writeHead(204).end();
     if (request.url === "/users/me") return response.end(JSON.stringify({ id: "owner-1", name: "Ana Proprietária", email: "ana@example.com", roles: ["OWNER"] }));
     if (request.url === "/notifications") return response.end(JSON.stringify({ items: [], unreadCount: 0 }));
     if (request.url === "/owner/properties") return response.end("[]");
+    if (request.url === "/owner/payment-connection" && request.method === "DELETE") {
+      disconnectCalls += 1;
+      if (disconnectStatus !== 204) return response.writeHead(disconnectStatus).end(JSON.stringify({ message: "Nenhuma conta Mercado Pago conectada." }));
+      connection = { status: "NOT_CONNECTED", sellerId: null, expiresAt: null };
+      return response.writeHead(204).end();
+    }
     if (request.url === "/owner/payment-connection") return response.writeHead(getStatus).end(JSON.stringify(connection));
     if (request.url === "/owner/payment-connection/authorize" && request.method === "POST") {
       authorizeCalls += 1;
@@ -43,6 +51,8 @@ test.beforeEach(async ({ context }) => {
   authorizeStatus = 200;
   authorizationUrl = "https://auth.mercadopago.com.br/authorization?client_id=123&state=opaque";
   authorizeCalls = 0;
+  disconnectStatus = 204;
+  disconnectCalls = 0;
   await context.addCookies([{ name: "access_token", value: "test-session", domain: "localhost", path: "/" }]);
 });
 
@@ -57,12 +67,43 @@ test("orienta conectar a conta e redireciona somente ao Mercado Pago", async ({ 
   expect(authorizeCalls).toBe(1);
 });
 
-test("mostra conexão confirmada pelo backend sem oferecer troca de conta", async ({ page }) => {
+test("mostra conexão confirmada pelo backend oferecendo apenas desconectar", async ({ page }) => {
   connection = { status: "CONNECTED", sellerId: "3903519640", expiresAt: "2030-01-01T00:00:00.000Z" };
   await page.goto("/meus-imoveis/recebimentos?connection=connected");
   await expect(page.getByText("Conta conectada", { exact: true })).toBeVisible();
   await expect(page.getByText("3903519640", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Conectar|Reconectar|Trocar|Desconectar/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Conectar|Reconectar|Trocar/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Desconectar conta", exact: true })).toBeVisible();
+});
+
+test("desconecta somente após confirmar e explica o efeito nas reservas", async ({ page }) => {
+  connection = { status: "CONNECTED", sellerId: "3903519640", expiresAt: "2030-01-01T00:00:00.000Z" };
+  await page.goto("/meus-imoveis/recebimentos");
+  await page.getByRole("button", { name: "Desconectar conta", exact: true }).click();
+  const confirmation = page.getByRole("group", { name: "Desconectar esta conta Mercado Pago?" });
+  await expect(confirmation.getByText(/deixam de aceitar novas reservas/)).toBeVisible();
+  await expect(confirmation.getByText(/aguardando pagamento serão canceladas/)).toBeVisible();
+  await expect(confirmation.getByText(/já pagas continuam confirmadas/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Manter conectada", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Manter conectada", exact: true }).click();
+  await expect(confirmation).toHaveCount(0);
+  expect(disconnectCalls).toBe(0);
+  await page.getByRole("button", { name: "Desconectar conta", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar desconexão", exact: true }).click();
+  await expect(page.getByText("Nenhuma conta conectada", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Conectar Mercado Pago", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Desconectar conta", exact: true })).toHaveCount(0);
+  expect(disconnectCalls).toBe(1);
+});
+
+test("mantém a conta exibida quando a desconexão falha", async ({ page }) => {
+  connection = { status: "REAUTH_REQUIRED", sellerId: "3903519640", expiresAt: "2020-01-01T00:00:00.000Z" };
+  disconnectStatus = 404;
+  await page.goto("/meus-imoveis/recebimentos");
+  await page.getByRole("button", { name: "Desconectar conta", exact: true }).click();
+  await page.getByRole("button", { name: "Confirmar desconexão", exact: true }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Nenhuma conta Mercado Pago conectada." })).toBeVisible();
+  await expect(page.getByText("3903519640", { exact: true })).toBeVisible();
 });
 
 test("parâmetro de retorno não transforma conta sem conexão em conectada", async ({ page }) => {
